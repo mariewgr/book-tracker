@@ -10,7 +10,9 @@ export const STATUT={tbr:['À lire','b-tbr'],reading:['En cours','b-reading'],do
 export const FMT={papier:'Papier',numerique:'Numérique',audio:'Audio'};
 export const FMT_IC={papier:'book',numerique:'tablet',audio:'headphones'};
 export const fmt=b=>b.format||'papier';
-export function isUpcoming(b){return !!(b.dateParution&&b.dateParution>new Date().toISOString().slice(0,10));}
+/* Date du jour dans le fuseau local (toISOString donne la date UTC : le jour de sortie commencerait 1 à 2 h trop tard) */
+export function localToday(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+export function isUpcoming(b){return !!(b.dateParution&&b.dateParution>localToday());}
 export function fmtDateFr(iso){
   if(!iso)return'';
   const[y,m,d]=iso.split('-');return d+'/'+m+'/'+y;

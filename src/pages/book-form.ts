@@ -1,5 +1,5 @@
 /* Formulaire d'ajout/modification d'un livre. */
-import {fmt,fmtDateFr} from '../core/book-utils';
+import {fmt,fmtDateFr,localToday} from '../core/book-utils';
 import {cacheExternalImage,cleanupOldImage,formImgs,resetFormImgs} from '../core/images';
 import {tab} from '../core/navigation';
 import {db,save} from '../core/state';
@@ -58,7 +58,7 @@ export function updateParutionMsg(){
   const el=document.getElementById('parutionMsg');if(!el)return;
   const v=document.getElementById('f_dateParution').value;
   if(!v){el.textContent='';return;}
-  const today=new Date().toISOString().slice(0,10);
+  const today=localToday();
   el.textContent=v>today?'🔜 Pas encore sorti — sortie prévue le '+fmtDateFr(v):'';
 }
 export function sagaSuggest(){

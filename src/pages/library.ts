@@ -12,9 +12,11 @@ import {shelfVisual} from './shelves';
 
 export let filter='all';
 export const FILTERS=[['all','Tous'],['reading','En cours'],['tbr','À lire'],['done','Terminés'],['dnf','DNF'],['upcoming','🔜 À paraître']];
+/* « À lire » = la PAL : les livres pas encore sortis n'y entrent que le jour de leur parution */
+export const inStatus=(b,v)=>v==='upcoming'?isUpcoming(b):(v==='tbr'?b.statut==='tbr'&&!isUpcoming(b):b.statut===v);
 export function renderChips(){
   document.getElementById('filterChips').innerHTML=FILTERS.map(([v,l])=>{
-    const n=v==='all'?db.books.length:(v==='upcoming'?db.books.filter(isUpcoming).length:db.books.filter(b=>b.statut===v).length);
+    const n=v==='all'?db.books.length:db.books.filter(b=>inStatus(b,v)).length;
     return `<div class="chip ${filter===v?'active':''}" onclick="setLibFilter('${v}')">${l} (${n})</div>`;
   }).join('');
 }
@@ -68,8 +70,7 @@ export function filtersActive(statusId,genreId,sagaId){
 }
 export function pickerMatch(b,statusId,genreId,sagaId){
   if(statusId){const el=document.getElementById(statusId);if(el&&el.value&&el.value!=='all'){
-    if(el.value==='upcoming'){if(!isUpcoming(b))return false;}
-    else if(b.statut!==el.value)return false;
+    if(!inStatus(b,el.value))return false;
   }}
   if(genreId){const el=document.getElementById(genreId);if(el&&el.value&&b.genre!==el.value)return false;}
   if(sagaId){const el=document.getElementById(sagaId);if(el&&el.value){
@@ -117,7 +118,7 @@ export function renderLib(){
   if(mode==='shelf'){renderLibShelf();return;}
   renderChips();renderGenreFilter();
   const q=document.getElementById('search').value.toLowerCase().trim();
-  let list=filter==='upcoming'?db.books.filter(isUpcoming):db.books.filter(b=>filter==='all'||b.statut===filter);
+  let list=db.books.filter(b=>filter==='all'||inStatus(b,filter));
   list=list.filter(b=>pickerMatch(b,null,'genreFilter','sagaFilter'));
   if(q)list=list.filter(b=>bookMatch(b,q));
   list.sort((a,b)=>(b.dateAjout||0)-(a.dateAjout||0));
