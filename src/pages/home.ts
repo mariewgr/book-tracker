@@ -26,7 +26,6 @@ export function calcStreak(){
   while(ds.has(iso(d))){n++;d.setDate(d.getDate()-1);}
   return n;
 }
-export const PAL_HOME_MAX=12;
 export function goPal(){setLibFilter('tbr');db.settings.libView='list';save();switchTab('lib');}
 export function renderHome(){
   const el=document.getElementById('homeWrap');if(!el)return;
@@ -73,7 +72,7 @@ export function renderHome(){
   out+=tandemReadingHTML();
   if(tbr.length){
     out+=`<div class="secthead"><h2>${icSvg('pile')} Ma PAL (${tbr.length})</h2><button class="smallbtn" onclick="goPal()">Voir tout →</button></div>
-      <div class="hscroll">${tbr.slice(0,PAL_HOME_MAX).map(b=>`<div class="hcard" style="cursor:pointer" onclick="openInfo('${b.id}')">
+      <div class="hscroll">${tbr.map(b=>`<div class="hcard" style="cursor:pointer" onclick="openInfo('${b.id}')">
         ${coverEl(b.couverture,'')}<span class="nm">${esc(b.titre)}</span><span class="sub">${esc(b.auteur)||''}</span>
       </div>`).join('')}</div>`;
   }
