@@ -11,6 +11,8 @@ import {renderStats} from './stats';
 /* Seuls les livres publiés à partir de cette année sont proposés */
 export const DISC_MIN_YEAR=2000;
 const yearOf=s=>parseInt((s||'').slice(0,4))||0;
+/* fetch avec délai maximum : une source lente ne doit pas bloquer l'affichage */
+const fetchT=(url,ms)=>{const c=new AbortController();const t=setTimeout(()=>c.abort(),ms||8000);return fetch(url,{signal:c.signal}).finally(()=>clearTimeout(t));};
 export const discNorm=s=>(s||'').toLowerCase().replace(/[^a-z0-9à-ÿ]/g,'');
 export let discCards=[],discLoading=false,discTried=false;
 /* Nettoie un nom d'auteur, y compris le format inversé « Nom, Prénom » */
@@ -24,7 +26,7 @@ export async function discQuery(q,why,ctx,lang,newest){
   try{
     const url='https://www.googleapis.com/books/v1/volumes?q='+encodeURIComponent(q)+
       (lang?'&langRestrict=fr':'')+(newest?'&orderBy=newest':'')+'&maxResults='+(newest?20:15)+'&country=FR';
-    const r=await fetch(url);
+    const r=await fetchT(url);
     if(!r.ok){discErr='Google Books : HTTP '+r.status;return;}
     const d=await r.json();
     (d.items||[]).forEach(it=>{
@@ -45,7 +47,7 @@ export async function discQuery(q,why,ctx,lang,newest){
 /* Source de secours : Open Library */
 export async function discQueryOL(params,why,ctx){
   try{
-    const r=await fetch('https://openlibrary.org/search.json?'+params+
+    const r=await fetchT('https://openlibrary.org/search.json?'+params+
       '&fields=title,author_name,number_of_pages_median,cover_i,isbn,language,first_publish_year&limit=30');
     if(!r.ok){discErr='Open Library : HTTP '+r.status;return;}
     const d=await r.json();
@@ -71,17 +73,17 @@ export function discRecentRated(){
 export async function discAI(recent,ctx){
   if(!gemKey||!recent.length)return [];
   const list=recent.map(b=>'- « '+b.titre+' » de '+(discAuthor(b.auteur)||b.auteur||'?')+' — '+b.note+'/5'+(b.genre?' — '+b.genre:'')+(b.tropes?' — tropes : '+b.tropes:'')).join('\n');
-  const prompt='Voici mes dernières lectures, avec ma note sur 5 :\n'+list+'\n\nPropose-moi 16 livres RÉELS publiés en '+DISC_MIN_YEAR+' ou après, proches de ceux que j\'ai le plus aimés (même genre, même ambiance, mêmes tropes). N\'invente aucun livre. Pas de livre de cette liste ni d\'autres tomes de la même saga. Réponds uniquement avec un JSON : [{"titre":string,"auteur":string,"annee":number,"proche_de":string (titre de ma liste),"pourquoi":string (une courte phrase en français)}]';
+  const prompt='Voici mes dernières lectures, avec ma note sur 5 :\n'+list+'\n\nPropose-moi 12 livres RÉELS publiés en '+DISC_MIN_YEAR+' ou après, proches de ceux que j\'ai le plus aimés (même genre, même ambiance, mêmes tropes). N\'invente aucun livre. Pas de livre de cette liste ni d\'autres tomes de la même saga. Réponds uniquement avec un JSON : [{"titre":string,"auteur":string,"annee":number,"proche_de":string (titre de ma liste),"pourquoi":string (une courte phrase en français)}]';
   let arr;
   try{
     const txt=await gemVision(prompt,null,true,true);
     arr=JSON.parse(txt.replace(/```(json)?/g,'').trim());
   }catch(e){return [];}
   if(!Array.isArray(arr))return [];
-  const found=await Promise.all(arr.slice(0,20).map(async r=>{
+  const found=await Promise.all(arr.slice(0,14).map(async r=>{
     if(!r||!r.titre||!(r.annee>=DISC_MIN_YEAR))return null;
     try{
-      const res=await fetch('https://www.googleapis.com/books/v1/volumes?q='+encodeURIComponent('intitle:"'+r.titre+'" inauthor:"'+discAuthor(r.auteur)+'"')+'&maxResults=3&country=FR');
+      const res=await fetchT('https://www.googleapis.com/books/v1/volumes?q='+encodeURIComponent('intitle:"'+r.titre+'" inauthor:"'+discAuthor(r.auteur)+'"')+'&maxResults=3&country=FR');
       if(!res.ok)return null;
       const it=((await res.json()).items||[]).find(x=>x.volumeInfo&&discNorm(x.volumeInfo.title).includes(discNorm(r.titre).slice(0,12)));
       if(!it)return null;
@@ -114,19 +116,39 @@ export async function discLoad(){
   const ctx={out:[],seen:new Set(),have:new Set()};
   db.books.forEach(b=>{if(b.isbn)ctx.have.add(b.isbn);ctx.have.add(discNorm(b.titre));});
   db.discover.rejected.forEach(k=>ctx.have.add(k));
+  /* Les cartes sont affichées dès qu'une source répond (IA ou Google Books), les autres s'ajoutent ensuite :
+     on n'attend plus que tout soit chargé. Les suggestions de l'IA passent juste après la carte affichée. */
+  discCards=[];
+  const delivered=new Set();
+  const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+  const deliver=(cards,front)=>{
+    cards=cards.filter(c=>{const k=c.isbn||discNorm(c.titre);if(delivered.has(k))return false;delivered.add(k);return true;});
+    if(!cards.length)return;
+    if(front)discCards.splice(discCards.length?1:0,0,...cards);else discCards.push(...cards);
+    discCards=discCards.slice(0,40);
+    if(discLoading){discLoading=false;renderDisc();}
+    else{const n=document.getElementById('discCount');if(n)n.textContent=discCountText();}
+  };
+  let sent=0;
+  const deliverNew=()=>{const fresh=ctx.out.slice(sent);sent=ctx.out.length;deliver(shuffle(fresh),false);};
   const classic=async()=>{
     /* 1er essai : en français */
     await Promise.all(queries.slice(0,12).map(({q,why,newest})=>discQuery(q,why,ctx,true,newest)));
+    deliverNew();
     /* 2e essai : sans restriction de langue */
-    if(ctx.out.length<5)
+    if(ctx.out.length<5){
       await Promise.all(queries.slice(0,8).map(({q,why,newest})=>discQuery(q,why,ctx,false,newest)));
+      deliverNew();
+    }
     /* 3e essai : requêtes génériques */
-    if(ctx.out.length<5)
+    if(ctx.out.length<5){
       await Promise.all([
         discQuery('roman fantasy','Populaire en fantasy',ctx,true,true),
         discQuery('romantasy','Tendance romantasy',ctx,true,true),
         discQuery('roman romance new adult','Populaire en romance',ctx,true,true),
       ]);
+      deliverNew();
+    }
     /* 4e essai : Open Library en secours */
     if(ctx.out.length<5){
       await Promise.all(authors.slice(0,4).map(a=>
@@ -135,16 +157,13 @@ export async function discLoad(){
         discQueryOL('subject='+encodeURIComponent(g.toLowerCase())+'&language=fre','Genre que tu adores : '+g,ctx)));
       if(!ctx.out.length)
         await discQueryOL('subject=fantasy&language=fre','Populaire en fantasy',ctx);
+      deliverNew();
     }
   };
-  const [ai]=await Promise.all([discAI(recent,ctx),classic()]);
-  const aiKeys=new Set(ai.map(c=>c.isbn||discNorm(c.titre)));
-  const out=ctx.out.filter(c=>!aiKeys.has(c.isbn||discNorm(c.titre)));
-  for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]];}
-  /* les suggestions de l'IA (proches de mes lectures) d'abord, puis le reste mélangé */
-  discCards=[...ai,...out].slice(0,40);
+  await Promise.all([discAI(recent,ctx).then(ai=>deliver(ai,true)).catch(()=>{}),classic()]);
   discLoading=false;renderDisc();
 }
+export const discCountText=()=>discCards.length+' suggestion'+(discCards.length>1?'s':'')+' — glisse la carte (→ à lire, ← passer)';
 export function renderDisc(){
   const el=document.getElementById('discWrap');if(!el)return;
   if(discLoading){el.innerHTML=`<div class="empty">${icSvg('crystalball')} Je cherche des livres qui devraient te plaire…</div>`;return;}
@@ -170,8 +189,7 @@ export function renderDisc(){
     <button class="discno" onclick="discSwipe(false)" title="Pas intéressée">✕</button>
     <button class="discyes" onclick="discSwipe(true)" title="À lire !">♥</button>
   </div>
-  <div style="text-align:center;color:var(--txt2);font-size:.75rem;margin-top:10px">
-    ${discCards.length} suggestion${discCards.length>1?'s':''} — glisse la carte (→ à lire, ← passer)</div>`;
+  <div id="discCount" style="text-align:center;color:var(--txt2);font-size:.75rem;margin-top:10px">${discCountText()}</div>`;
   attachSwipe(document.getElementById('discCard'));
 }
 export function discSwipe(like){
