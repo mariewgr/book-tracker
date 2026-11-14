@@ -83,6 +83,7 @@ nav button{flex:1 0 auto;min-width:52px}
 .disccover.ph{width:130px;display:flex;align-items:center;justify-content:center;background:var(--card2)}
 .discwhy{color:var(--accent);font-size:.78rem;font-weight:700;margin-top:6px}
 .discdesc{color:var(--txt2);font-size:.83rem;line-height:1.5;margin-top:10px;text-align:left;max-height:120px;overflow:auto}
+.discdesc.open{max-height:none}
 .discbtns{display:flex;justify-content:center;gap:26px;margin-top:14px}
 .discbtns button{width:60px;height:60px;border-radius:50%;border:1px solid var(--line2);font-size:1.5rem;cursor:pointer}
 .discno{background:var(--card);color:var(--red)}

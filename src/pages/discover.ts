@@ -14,7 +14,7 @@ const yearOf=s=>parseInt((s||'').slice(0,4))||0;
 /* fetch avec délai maximum : une source lente ne doit pas bloquer l'affichage */
 const fetchT=(url,ms)=>{const c=new AbortController();const t=setTimeout(()=>c.abort(),ms||8000);return fetch(url,{signal:c.signal}).finally(()=>clearTimeout(t));};
 export const discNorm=s=>(s||'').toLowerCase().replace(/[^a-z0-9à-ÿ]/g,'');
-export let discCards=[],discLoading=false,discTried=false;
+export let discCards=[],discLoading=false,discTried=false,discOpen=false;
 /* Nettoie un nom d'auteur, y compris le format inversé « Nom, Prénom » */
 export function discAuthor(a){
   a=(a||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean);
@@ -183,7 +183,9 @@ export function renderDisc(){
     <div style="color:var(--txt2);font-size:.9rem;margin-top:3px">${esc(c.auteur)||'—'}</div>
     <div style="color:var(--txt2);font-size:.8rem;margin-top:4px">${[c.year,c.pages?c.pages+' p.':'',c.genre].filter(Boolean).map(x=>esc(String(x))).join(' · ')}</div>
     <div class="discwhy">${esc(c.why||'')}</div>
-    ${c.desc?`<p class="discdesc">${esc(c.desc.slice(0,320))}${c.desc.length>320?'…':''}</p>`:''}
+    ${discOpen
+      ?(c.desc?`<p class="discdesc open">${esc(c.desc)}</p>`:`<p class="discdesc open">${c.descLoading?'Recherche du résumé…':'Pas de résumé disponible pour ce livre.'}</p>`)
+      :`${c.desc?`<p class="discdesc">${esc(c.desc.slice(0,320))}${c.desc.length>320?'…':''}</p>`:''}<div style="color:var(--txt2);font-size:.72rem;margin-top:8px">Touche la carte pour lire le résumé</div>`}
   </div>
   <div class="discbtns">
     <button class="discno" onclick="discSwipe(false)" title="Pas intéressée">✕</button>
@@ -192,7 +194,25 @@ export function renderDisc(){
   <div id="discCount" style="text-align:center;color:var(--txt2);font-size:.75rem;margin-top:10px">${discCountText()}</div>`;
   attachSwipe(document.getElementById('discCard'));
 }
+/* Toucher la carte : affiche / masque le résumé complet (cherché dans Google Books s'il manque) */
+export async function discToggle(){
+  const c=discCards[0];if(!c)return;
+  discOpen=!discOpen;renderDisc();
+  if(!discOpen||c.desc||c.descTried)return;
+  c.descTried=c.descLoading=true;renderDisc();
+  try{
+    const q=c.isbn?'isbn:'+c.isbn:'intitle:"'+c.titre+'" inauthor:"'+discAuthor(c.auteur)+'"';
+    const r=await fetchT('https://www.googleapis.com/books/v1/volumes?q='+encodeURIComponent(q)+'&maxResults=5&country=FR');
+    if(r.ok){
+      const it=((await r.json()).items||[]).find(x=>x.volumeInfo&&x.volumeInfo.description);
+      if(it)c.desc=it.volumeInfo.description;
+    }
+  }catch(e){}
+  c.descLoading=false;
+  if(discCards[0]===c)renderDisc();
+}
 export function discSwipe(like){
+  discOpen=false;
   const c=discCards.shift();if(!c)return;
   if(like){
     db.books.push({id:uid(),titre:c.titre,auteur:c.auteur,genre:c.genre,synopsis:c.desc||'',
@@ -220,6 +240,7 @@ export function attachSwipe(card){
   };
   const end=()=>{
     if(!active)return;active=false;
+    if(Math.abs(dx)<6){discToggle();dx=0;return;} /* simple toucher, pas un glissement */
     if(Math.abs(dx)>90){
       const like=dx>0;
       card.style.transition='transform .25s,opacity .25s';
