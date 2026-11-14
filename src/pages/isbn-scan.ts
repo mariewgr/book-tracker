@@ -51,7 +51,7 @@ export async function gemVision(prompt,b64,json,fast,onTry){
       const r=await fetch('https://generativelanguage.googleapis.com/v1beta/'+model+':generateContent',{
         method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':gemKey},signal:ctl?ctl.signal:undefined,
         body:JSON.stringify({
-          contents:[{parts:[{text:prompt},{inline_data:{mime_type:'image/jpeg',data:b64}}]}],
+          contents:[{parts:b64?[{text:prompt},{inline_data:{mime_type:'image/jpeg',data:b64}}]:[{text:prompt}]}],
           generationConfig:cfg
         })});
       if(!r.ok){

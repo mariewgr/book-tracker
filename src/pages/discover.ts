@@ -4,9 +4,13 @@ import {icSvg,imgFallback} from '../core/icons';
 import {db,save} from '../core/state';
 import {esc,toast,uid} from '../core/utils';
 import {NV_LANG} from './backup';
+import {gemKey,gemVision} from './isbn-scan';
 import {renderLib} from './library';
 import {renderStats} from './stats';
 
+/* Seuls les livres publiés à partir de cette année sont proposés */
+export const DISC_MIN_YEAR=2000;
+const yearOf=s=>parseInt((s||'').slice(0,4))||0;
 export const discNorm=s=>(s||'').toLowerCase().replace(/[^a-z0-9à-ÿ]/g,'');
 export let discCards=[],discLoading=false,discTried=false;
 /* Nettoie un nom d'auteur, y compris le format inversé « Nom, Prénom » */
@@ -16,21 +20,23 @@ export function discAuthor(a){
   return a[0]||'';
 }
 export let discErr='';
-export async function discQuery(q,why,ctx,lang){
+export async function discQuery(q,why,ctx,lang,newest){
   try{
     const url='https://www.googleapis.com/books/v1/volumes?q='+encodeURIComponent(q)+
-      (lang?'&langRestrict=fr':'')+'&maxResults=15&country=FR';
+      (lang?'&langRestrict=fr':'')+(newest?'&orderBy=newest':'')+'&maxResults='+(newest?20:15)+'&country=FR';
     const r=await fetch(url);
     if(!r.ok){discErr='Google Books : HTTP '+r.status;return;}
     const d=await r.json();
     (d.items||[]).forEach(it=>{
       const v=it.volumeInfo||{};if(!v.title)return;
+      const year=yearOf(v.publishedDate);
+      if(year<DISC_MIN_YEAR)return; /* trop ancien, ou date inconnue */
       const isbn=(v.industryIdentifiers||[]).map(x=>x.identifier).find(x=>/^97[89]\d{10}$/.test(x))||'';
       const key=isbn||discNorm(v.title);
       if(ctx.seen.has(key)||ctx.have.has(key)||ctx.have.has(discNorm(v.title)))return;
       ctx.seen.add(key);
       ctx.out.push({titre:v.title,auteur:(v.authors||[]).join(', '),pages:v.pageCount||0,
-        desc:v.description||'',genre:(v.categories||[])[0]||'',isbn,why,
+        desc:v.description||'',genre:(v.categories||[])[0]||'',isbn,why,year,
         langue:NV_LANG[v.language]||v.language||'',
         couverture:((v.imageLinks&&(v.imageLinks.thumbnail||v.imageLinks.smallThumbnail))||'').replace('http://','https://')});
     });
@@ -40,60 +46,103 @@ export async function discQuery(q,why,ctx,lang){
 export async function discQueryOL(params,why,ctx){
   try{
     const r=await fetch('https://openlibrary.org/search.json?'+params+
-      '&fields=title,author_name,number_of_pages_median,cover_i,isbn,language&limit=20');
+      '&fields=title,author_name,number_of_pages_median,cover_i,isbn,language,first_publish_year&limit=30');
     if(!r.ok){discErr='Open Library : HTTP '+r.status;return;}
     const d=await r.json();
     (d.docs||[]).forEach(v=>{
-      if(!v.title)return;
+      if(!v.title||!(v.first_publish_year>=DISC_MIN_YEAR))return;
       const isbn=(v.isbn||[]).find(x=>/^97[89]\d{10}$/.test(x))||'';
       const key=isbn||discNorm(v.title);
       if(ctx.seen.has(key)||ctx.have.has(key)||ctx.have.has(discNorm(v.title)))return;
       ctx.seen.add(key);
       ctx.out.push({titre:v.title,auteur:(v.author_name||[]).join(', '),
-        pages:v.number_of_pages_median||0,desc:'',genre:'',isbn,why,langue:'',
+        pages:v.number_of_pages_median||0,desc:'',genre:'',isbn,why,langue:'',year:v.first_publish_year,
         couverture:v.cover_i?('https://covers.openlibrary.org/b/id/'+v.cover_i+'-M.jpg'):''});
     });
   }catch(e){discErr='Open Library injoignable';}
 }
+/* Dernières lectures notées, les plus récentes d'abord (date de fin, sinon date d'ajout) */
+export function discRecentRated(){
+  return db.books.filter(b=>b.statut==='done'&&(b.note||0)>0)
+    .sort((a,b)=>(b.dateFin||'').localeCompare(a.dateFin||'')||(b.dateAjout||0)-(a.dateAjout||0)).slice(0,8);
+}
+/* Suggestions par IA (clé Gemini) : livres récents proches de ceux que j'ai lus et notés. Chaque titre
+   proposé est retrouvé dans Google Books (couverture, pages, ISBN) ; ceux qui n'y existent pas sont écartés. */
+export async function discAI(recent,ctx){
+  if(!gemKey||!recent.length)return [];
+  const list=recent.map(b=>'- « '+b.titre+' » de '+(discAuthor(b.auteur)||b.auteur||'?')+' — '+b.note+'/5'+(b.genre?' — '+b.genre:'')+(b.tropes?' — tropes : '+b.tropes:'')).join('\n');
+  const prompt='Voici mes dernières lectures, avec ma note sur 5 :\n'+list+'\n\nPropose-moi 16 livres RÉELS publiés en '+DISC_MIN_YEAR+' ou après, proches de ceux que j\'ai le plus aimés (même genre, même ambiance, mêmes tropes). N\'invente aucun livre. Pas de livre de cette liste ni d\'autres tomes de la même saga. Réponds uniquement avec un JSON : [{"titre":string,"auteur":string,"annee":number,"proche_de":string (titre de ma liste),"pourquoi":string (une courte phrase en français)}]';
+  let arr;
+  try{
+    const txt=await gemVision(prompt,null,true,true);
+    arr=JSON.parse(txt.replace(/```(json)?/g,'').trim());
+  }catch(e){return [];}
+  if(!Array.isArray(arr))return [];
+  const found=await Promise.all(arr.slice(0,20).map(async r=>{
+    if(!r||!r.titre||!(r.annee>=DISC_MIN_YEAR))return null;
+    try{
+      const res=await fetch('https://www.googleapis.com/books/v1/volumes?q='+encodeURIComponent('intitle:"'+r.titre+'" inauthor:"'+discAuthor(r.auteur)+'"')+'&maxResults=3&country=FR');
+      if(!res.ok)return null;
+      const it=((await res.json()).items||[]).find(x=>x.volumeInfo&&discNorm(x.volumeInfo.title).includes(discNorm(r.titre).slice(0,12)));
+      if(!it)return null;
+      const v=it.volumeInfo;
+      const isbn=(v.industryIdentifiers||[]).map(x=>x.identifier).find(x=>/^97[89]\d{10}$/.test(x))||'';
+      if(ctx.have.has(isbn)||ctx.have.has(discNorm(v.title))||ctx.have.has(discNorm(r.titre)))return null;
+      return {titre:v.title,auteur:(v.authors||[]).join(', ')||r.auteur,pages:v.pageCount||0,
+        desc:v.description||'',genre:(v.categories||[])[0]||'',isbn,year:r.annee,
+        why:'Proche de « '+(r.proche_de||'tes lectures')+' » — '+(r.pourquoi||''),
+        langue:NV_LANG[v.language]||v.language||'',
+        couverture:((v.imageLinks&&(v.imageLinks.thumbnail||v.imageLinks.smallThumbnail))||'').replace('http://','https://')};
+    }catch(e){return null;}
+  }));
+  return found.filter(Boolean);
+}
 export async function discLoad(){
   discLoading=true;discTried=true;discErr='';renderDisc();
-  const liked=db.books.filter(b=>b.statut==='done'&&(b.note||0)>=4);
-  const base=liked.length?liked:db.books;
+  /* base de goûts : mes dernières lectures notées (4★+ si possible) */
+  const recent=discRecentRated();
+  const liked=recent.filter(b=>b.note>=4);
+  const base=liked.length?liked:(recent.length?recent:db.books);
   const authors=[...new Set(base.map(b=>discAuthor(b.auteur)).filter(Boolean))].slice(0,6);
   const genres=[...new Set(base.map(b=>b.genre).filter(Boolean))].slice(0,4);
   const queries=[];
-  authors.forEach(a=>queries.push({q:'inauthor:"'+a+'"',why:'Parce que tu as aimé '+a}));
+  authors.forEach(a=>queries.push({q:'inauthor:"'+a+'"',why:'Parce que tu as aimé '+a,newest:true}));
   genres.forEach(g=>{
-    queries.push({q:'subject:"'+g+'"',why:'Genre que tu adores : '+g});
+    queries.push({q:'subject:"'+g+'"',why:'Genre que tu adores : '+g,newest:true});
     queries.push({q:g+' roman',why:'Genre que tu adores : '+g});
   });
   const ctx={out:[],seen:new Set(),have:new Set()};
   db.books.forEach(b=>{if(b.isbn)ctx.have.add(b.isbn);ctx.have.add(discNorm(b.titre));});
   db.discover.rejected.forEach(k=>ctx.have.add(k));
-  /* 1er essai : en français */
-  await Promise.all(queries.slice(0,12).map(({q,why})=>discQuery(q,why,ctx,true)));
-  /* 2e essai : sans restriction de langue */
-  if(ctx.out.length<5)
-    await Promise.all(queries.slice(0,8).map(({q,why})=>discQuery(q,why,ctx,false)));
-  /* 3e essai : requêtes génériques */
-  if(ctx.out.length<5)
-    await Promise.all([
-      discQuery('roman fantasy','Populaire en fantasy',ctx,true),
-      discQuery('romantasy','Tendance romantasy',ctx,true),
-      discQuery('roman romance new adult','Populaire en romance',ctx,true),
-    ]);
-  /* 4e essai : Open Library en secours */
-  if(ctx.out.length<5){
-    await Promise.all(authors.slice(0,4).map(a=>
-      discQueryOL('author='+encodeURIComponent(a)+'&language=fre','Parce que tu as aimé '+a,ctx)));
-    await Promise.all(genres.slice(0,3).map(g=>
-      discQueryOL('subject='+encodeURIComponent(g.toLowerCase())+'&language=fre','Genre que tu adores : '+g,ctx)));
-    if(!ctx.out.length)
-      await discQueryOL('subject=fantasy&language=fre','Populaire en fantasy',ctx);
-  }
-  const out=ctx.out;
+  const classic=async()=>{
+    /* 1er essai : en français */
+    await Promise.all(queries.slice(0,12).map(({q,why,newest})=>discQuery(q,why,ctx,true,newest)));
+    /* 2e essai : sans restriction de langue */
+    if(ctx.out.length<5)
+      await Promise.all(queries.slice(0,8).map(({q,why,newest})=>discQuery(q,why,ctx,false,newest)));
+    /* 3e essai : requêtes génériques */
+    if(ctx.out.length<5)
+      await Promise.all([
+        discQuery('roman fantasy','Populaire en fantasy',ctx,true,true),
+        discQuery('romantasy','Tendance romantasy',ctx,true,true),
+        discQuery('roman romance new adult','Populaire en romance',ctx,true,true),
+      ]);
+    /* 4e essai : Open Library en secours */
+    if(ctx.out.length<5){
+      await Promise.all(authors.slice(0,4).map(a=>
+        discQueryOL('author='+encodeURIComponent(a)+'&language=fre','Parce que tu as aimé '+a,ctx)));
+      await Promise.all(genres.slice(0,3).map(g=>
+        discQueryOL('subject='+encodeURIComponent(g.toLowerCase())+'&language=fre','Genre que tu adores : '+g,ctx)));
+      if(!ctx.out.length)
+        await discQueryOL('subject=fantasy&language=fre','Populaire en fantasy',ctx);
+    }
+  };
+  const [ai]=await Promise.all([discAI(recent,ctx),classic()]);
+  const aiKeys=new Set(ai.map(c=>c.isbn||discNorm(c.titre)));
+  const out=ctx.out.filter(c=>!aiKeys.has(c.isbn||discNorm(c.titre)));
   for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]];}
-  discCards=out.slice(0,40);
+  /* les suggestions de l'IA (proches de mes lectures) d'abord, puis le reste mélangé */
+  discCards=[...ai,...out].slice(0,40);
   discLoading=false;renderDisc();
 }
 export function renderDisc(){
@@ -103,7 +152,7 @@ export function renderDisc(){
     el.innerHTML=`<div class="empty"><span class="big">${icSvg('search')}</span>
       ${discTried
         ?'Aucune suggestion trouvée 😕'+(discErr?'<br><span style="font-size:.8rem">Détail : '+esc(discErr)+'</span>':'<br>Vérifie ta connexion et réessaie.')
-        :'Des suggestions basées sur tes lectures préférées (auteurs et genres notés ★★★★+).'}<br><br>
+        :'Des livres récents (parus depuis '+DISC_MIN_YEAR+') proches de tes dernières lectures notées.'+(gemKey?'':'<br><span style="font-size:.8rem">Ajoute ta clé Gemini dans ⚙️ pour des suggestions plus précises.</span>')}<br><br>
       <button class="btn" style="max-width:280px;margin:0 auto" onclick="discLoad()">${discTried?'Réessayer':'Trouver des livres'}</button></div>`;
     return;
   }
@@ -113,7 +162,7 @@ export function renderDisc(){
     ${c.couverture?`<img class="disccover" src="${esc(c.couverture)}" onerror="imgFallback(this,'disccover ph','book')">`:`<div class="disccover ph">${icSvg('book')}</div>`}
     <h3>${esc(c.titre)}</h3>
     <div style="color:var(--txt2);font-size:.9rem;margin-top:3px">${esc(c.auteur)||'—'}</div>
-    <div style="color:var(--txt2);font-size:.8rem;margin-top:4px">${c.pages?c.pages+' p.':''}${c.pages&&c.genre?' · ':''}${esc(c.genre)}</div>
+    <div style="color:var(--txt2);font-size:.8rem;margin-top:4px">${[c.year,c.pages?c.pages+' p.':'',c.genre].filter(Boolean).map(x=>esc(String(x))).join(' · ')}</div>
     <div class="discwhy">${esc(c.why||'')}</div>
     ${c.desc?`<p class="discdesc">${esc(c.desc.slice(0,320))}${c.desc.length>320?'…':''}</p>`:''}
   </div>
