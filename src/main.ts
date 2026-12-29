@@ -3,8 +3,8 @@ import {translatePage} from './core/i18n';
 import {icSvg,imgFallback} from './core/icons';
 import {closeCropper,onImgPicked,pickImage,reRognerBookImage,reRognerField} from './core/images';
 import {openPlus,switchTab,tab} from './core/navigation';
-import {KEY,db,idbGet,idbSet,normalizeDb,save,setDb} from './core/state';
-import {initAuth,pullCloud,sbLogout} from './core/supabase';
+import {KEY,db,dbKey,dbOwner,idbGet,idbSet,normalizeDb,resetDb,save,setDb} from './core/state';
+import {initAuth,legacyOwner,pullCloud,sbLogout} from './core/supabase';
 import {closeModals,dlgAct,esc} from './core/utils';
 import {handleAuthSubmit,handleForgotPassword,handleResetPassword,signInWithOAuth,toggleAuthMode} from './pages/auth';
 import {exportData,importData} from './pages/backup';
@@ -44,17 +44,19 @@ export function render(){
     friends:renderFriends,feed:renderFeed,tandem:renderTandem};
   (map[tab]||renderHome)();
 }
-export async function loadLocalData(){
+/* Charge la copie locale du compte `uid` (et rien d'autre). Renvoie true si elle existait. */
+export async function loadLocalData(uid){
+  resetDb(uid);
   try{
-    let d=await idbGet('db');
-    if(!d){
-      /* migration depuis l'ancien stockage localStorage */
-      try{d=JSON.parse(localStorage.getItem(KEY));}catch(e){}
-      if(d&&d.books){
-        await idbSet('db',d);
-        try{localStorage.removeItem(KEY);}catch(e){}
-      }
+    let d=await idbGet(dbKey(uid));
+    /* ancienne copie unique (IndexedDB ou localStorage) : reprise seulement par le compte qui
+       était connecté sur cet appareil au moment de la mise à jour, jamais par un autre */
+    if(!d&&legacyOwner===uid){
+      d=await idbGet('db');
+      if(!d){try{d=JSON.parse(localStorage.getItem(KEY));}catch(e){}}
+      if(d&&d.books)await idbSet(dbKey(uid),d);
     }
+    if(dbOwner!==uid)return false; /* le compte a changé entre-temps */
     /* IMPORTANT : ne jamais appeler save() ici. Cette fonction charge ce qu'il y a en local,
        qui peut être arbitrairement périmé (cet appareil pas ouvert depuis des jours pendant que
        d'autres synchronisaient des changements plus récents). Appeler save() tamponnerait
@@ -64,8 +66,9 @@ export async function loadLocalData(){
        normalizeDb() (donc affichée correctement) et ne sera persistée que lors d'une vraie
        sauvegarde (édition, ou adoption d'une version cloud plus récente).
        (Bug réel rencontré : voir commit "Normalize FR/EN..." puis son correctif.) */
-    if(d&&d.books)setDb(normalizeDb(d));
+    if(d&&d.books){setDb(normalizeDb(d));return true;}
   }catch(e){}
+  return false;
 }
 document.getElementById('fab').innerHTML=icSvg('book')+'<span class="plus">+</span>';
 initAuth();

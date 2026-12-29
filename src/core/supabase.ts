@@ -1,7 +1,7 @@
 /* Session Supabase, synchronisation cloud temps réel, auth. */
 import {LANG_FIX,t} from './i18n';
 import {bootTab,tab} from './navigation';
-import {db,normalizeDb,save,saveLocal,setDb} from './state';
+import {db,dbOwner,normalizeDb,resetDb,save,saveLocal,setDb} from './state';
 import {closeModals,toast} from './utils';
 import {loadLocalData,render} from '../main';
 import {renderAuthMode,showResetScreen} from '../pages/auth';
@@ -16,6 +16,31 @@ export let sbCfg={url:'https://nfyxidwrpzeiasxdwnhn.supabase.co',key:'sb_publish
 try{sbCfg={...sbCfg,...JSON.parse(localStorage.getItem(SBKEY)||'{}')};}catch(e){}
 if(!sbCfg.url)sbCfg.url='https://nfyxidwrpzeiasxdwnhn.supabase.co';
 if(!sbCfg.key)sbCfg.key='sb_publishable_z5wPhdz64pl4KGXHTj0T7w_rd7TwSf5';
+/* Compte dont la session est enregistrée sur cet appareil (lu sans réseau) */
+export function storedUid(){
+  try{
+    const ref=new URL(sbCfg.url).hostname.split('.')[0];
+    return JSON.parse(localStorage.getItem('sb-'+ref+'-auth-token')).user.id||null;
+  }catch(e){return null;}
+}
+/* À qui appartient l'ancienne copie locale unique : décidé une seule fois, au premier lancement */
+export const legacyOwner=(()=>{
+  try{
+    let o=localStorage.getItem('mabibli_legacy_owner');
+    if(!o){o=storedUid()||'none';localStorage.setItem('mabibli_legacy_owner',o);}
+    return o;
+  }catch(e){return null;}
+})();
+/* Copie locale du compte en cours de chargement, et état de la synchro pour ce compte */
+let loadedFor=null,localLoad=null,hadCache=false,cloudReady=false,startingFor=null,pending=false;
+function loadFor(uid){
+  if(loadedFor!==uid){
+    loadedFor=uid;cloudReady=false;pending=false;lastProfileSync=0;
+    clearTimeout(syncTimer);
+    localLoad=loadLocalData(uid).then(found=>{hadCache=found;});
+  }
+  return localLoad;
+}
 export let sb=null,sbUser=null,sbChannel=null,sbSocialChannel=null;
 export function setSyncStatus(t){const e=document.getElementById('syncStatus');if(e)e.textContent=t;}
 export function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s);});}
@@ -38,7 +63,8 @@ export function setOfflineBadge(on){
   const b=document.getElementById('offlineBadge');if(b)b.classList.toggle('hidden',!on);
 }
 export async function offlineFallback(){
-  await loadLocalData();
+  const uid=storedUid();
+  if(uid)await loadFor(uid);
   setOfflineBadge(true);
   if(db.books&&db.books.length){
     document.getElementById('authScreen').classList.add('hidden');
@@ -71,11 +97,17 @@ export async function handleSession(session){
     document.getElementById('authScreen').classList.add('hidden');
     document.getElementById('appRoot').classList.remove('hidden');
     document.getElementById('authError').textContent='';
-    await loadLocalData();
+    const uid=sbUser.id;
+    await loadFor(uid);
+    if(!sbUser||sbUser.id!==uid)return;
     bootTab();
     startCloud();
   }else{
     sbUser=null;
+    /* déconnexion : plus rien du compte précédent en mémoire, aucune synchro en attente */
+    clearTimeout(syncTimer);
+    loadedFor=null;cloudReady=false;pending=false;
+    resetDb(null);
     document.getElementById('appRoot').classList.add('hidden');
     document.getElementById('authScreen').classList.remove('hidden');
   }
@@ -128,13 +160,17 @@ export async function initAuth(){
   }
 }
 export async function pullCloud(notify){
-  const c=await sbClient();if(!c||!sbUser)return 'none';
-  const {data:row,error}=await c.from('bibli').select('data').eq('user_id',sbUser.id).maybeSingle();
+  const c=await sbClient();if(!c||!sbUser)return 'stale';
+  const uid=sbUser.id;
+  const {data:row,error}=await c.from('bibli').select('data').eq('user_id',uid).maybeSingle();
   if(error)throw error;
+  if(!sbUser||sbUser.id!==uid||dbOwner!==uid)return 'stale';
+  /* première lecture sur un appareil sans copie de ce compte : le cloud fait foi */
+  const firstLoad=!cloudReady&&!hadCache;
   const remote=row&&row.data;
   const rT=(remote&&remote.meta&&remote.meta.updatedAt)||0;
   const lT=(db.meta&&db.meta.updatedAt)||0;
-  if(remote&&remote.books&&rT>lT){
+  if(remote&&remote.books&&(rT>lT||(firstLoad&&remote.books.length))){
     /* Garde-fou symétrique à sbPush() : le cloud est "plus récent" mais vide alors qu'on a des
        livres en local — plutôt qu'adopter (et donc effacer localement), on traite ça comme
        localNewer, ce qui redéclenche un push et répare le cloud depuis cet appareil. */
@@ -149,9 +185,13 @@ export async function pullCloud(notify){
   return !remote?'none':(lT>rT?'localNewer':'same');
 }
 export async function startCloud(){
+  if(!sbUser||startingFor===sbUser.id)return;
+  const uid=startingFor=sbUser.id;
   setSyncStatus('⏳ Récupération…');
   try{
     const st=await pullCloud(true);
+    if(st==='stale'||!sbUser||sbUser.id!==uid)return;
+    cloudReady=true;
     if(st==='none'||st==='localNewer')await sbPush();
     const c=await sbClient();
     if(sbChannel)c.removeChannel(sbChannel);
@@ -173,34 +213,42 @@ export async function startCloud(){
       .subscribe();
     setSyncStatus('✅ Connectée ('+(sbUser.email||'')+') — sync temps réel active');
   }catch(e){setSyncStatus('⚠️ Erreur BDD — la table « bibli » est-elle créée ? (voir guide §3)');}
+  finally{if(startingFor===uid)startingFor=null;}
 }
 export let renderFeedTimer=null;
 export function scheduleRenderFeed(){clearTimeout(renderFeedTimer);renderFeedTimer=setTimeout(()=>{if(tab==='feed')renderFeed();},400);}
 export async function sbPush(){
   const c=await sbClient();if(!c||!sbUser)return;
+  const uid=sbUser.id,data=db;
+  /* jamais les données d'un autre compte, ni rien avant d'avoir lu le cloud de ce compte */
+  if(dbOwner!==uid||!cloudReady)return;
   /* Garde-fou : si l'état local est vide (bug, chargement raté, etc.) alors que le cloud
      contient déjà des livres, on refuse d'écraser — mieux vaut une sync ratée qu'une
      bibliothèque effacée pour de bon. */
-  if(!db.books.length){
-    const {data:row}=await c.from('bibli').select('data').eq('user_id',sbUser.id).maybeSingle();
+  if(!data.books.length){
+    const {data:row}=await c.from('bibli').select('data').eq('user_id',uid).maybeSingle();
     if(row&&row.data&&row.data.books&&row.data.books.length)
       throw new Error('Push refusé : la base locale est vide alors que le cloud contient des livres.');
   }
-  const {error}=await c.from('bibli').upsert({user_id:sbUser.id,data:db,updated_at:new Date().toISOString()});
+  if(!sbUser||sbUser.id!==uid)return;
+  const {error}=await c.from('bibli').upsert({user_id:uid,data,updated_at:new Date().toISOString()});
   if(error)throw error;
 }
 export let syncTimer=null,syncing=false;
 export function scheduleSync(){
   if(!sbUser)return;
+  pending=true;
   clearTimeout(syncTimer);
   syncTimer=setTimeout(doPush,1200);
 }
 export let lastProfileSync=0;
 export async function doPush(){
   if(!sbUser)return;
+  if(!cloudReady){startCloud();return;} /* la lecture du cloud avait échoué : on la retente d'abord */
   if(syncing){scheduleSync();return;}
   syncing=true;
   try{
+    pending=false;
     await sbPush();
     /* Le profil public (recalcul HTML + upload) ne doit pas partir à CHAQUE sync — sur une
        session d'édition active (plusieurs livres modifiés d'affilée), ça ajoutait une requête
@@ -211,10 +259,12 @@ export async function doPush(){
       syncPublicProfile();
     }
     setSyncStatus('✅ Synchronisé à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));
-  }catch(e){setSyncStatus('⚠️ Échec de la sync');}
+  }catch(e){pending=true;setSyncStatus('⚠️ Échec de la sync');}
   syncing=false;
 }
 export async function sbLogout(){
+  /* dernière modification pas encore envoyée : on la pousse avant de quitter le compte */
+  if(pending){clearTimeout(syncTimer);try{await withTimeout(sbPush(),5000);}catch(e){}}
   try{
     const c=await sbClient();
     if(c){if(sbChannel)c.removeChannel(sbChannel);if(sbSocialChannel)c.removeChannel(sbSocialChannel);await c.auth.signOut();}

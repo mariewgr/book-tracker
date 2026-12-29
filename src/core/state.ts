@@ -44,8 +44,14 @@ export async function idbSet(k,v){
     t.oncomplete=res;t.onerror=()=>rej(t.error);
   });
 }
+/* La copie locale est propre à chaque compte : avec une copie unique, se connecter à un 2e compte
+   reprenait les livres du 1er et les envoyait dans le cloud du 2e. */
+export let dbOwner=null;
+export const dbKey=uid=>'db:'+uid;
+export function resetDb(owner){db=normalizeDb({});dbOwner=owner;}
 export function saveLocal(){
-  idbSet('db',db).catch(()=>toast('⚠️ Impossible d\'enregistrer localement'));
+  if(!dbOwner)return;
+  idbSet(dbKey(dbOwner),db).catch(()=>toast('⚠️ Impossible d\'enregistrer localement'));
 }
 export function save(){
   db.meta={updatedAt:Date.now()};

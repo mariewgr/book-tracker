@@ -75,7 +75,7 @@ export function importData(input){
       if(!Array.isArray(d.books))throw 0;
       /* Book Nova ou format natif ? */
       const isNative=!d.books.length||d.books[0].titre!==undefined;
-      const inc=isNative?{books:d.books,loans:d.loans||[],sessions:d.sessions||[],shelves:d.shelves||[],ranking:d.ranking||[],settings:d.settings||db.settings}:fromBookNova(d);
+      const inc=isNative?{books:d.books,loans:d.loans||[],sessions:d.sessions||[],shelves:d.shelves||[],ranking:d.ranking||[],tandems:d.tandems||[],settings:d.settings||db.settings}:fromBookNova(d);
       const apply=merge=>{
         let addedCount=inc.books.length;
         if(merge){
@@ -92,8 +92,10 @@ export function importData(input){
           db.shelves.push(...(inc.shelves||[]).filter(s=>!shids.has(s.id)));
           const rids=new Set(db.ranking.map(r=>r.type+'|'+r.id));
           db.ranking.push(...(inc.ranking||[]).filter(r=>!rids.has(r.type+'|'+r.id)));
+          const tids=new Set(db.tandems.map(g=>g.id));
+          db.tandems.push(...(inc.tandems||[]).filter(g=>!tids.has(g.id)));
         }else{
-          setDb(normalizeDb({books:inc.books,loans:inc.loans||[],sessions:inc.sessions||[],shelves:inc.shelves||[],ranking:inc.ranking||[],settings:inc.settings||db.settings}));
+          setDb(normalizeDb({books:inc.books,loans:inc.loans||[],sessions:inc.sessions||[],shelves:inc.shelves||[],ranking:inc.ranking||[],tandems:inc.tandems||[],settings:inc.settings||db.settings}));
         }
         save();closeModals();render();
         /* Convertit en arrière-plan toute couverture encore en base64 (import hors ligne, vieille
