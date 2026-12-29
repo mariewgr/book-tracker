@@ -131,7 +131,7 @@ export function onQuotePicked(inp){
     URL.revokeObjectURL(img.src);
     const b64=c.toDataURL('image/jpeg',0.82).split(',')[1];
     try{
-      const txt=await gemVision('Transcris exactement le passage surligné ou principal de cette page de livre, sans rien ajouter. Réponds uniquement avec le texte.',b64,false);
+      const txt=await gemVision('Transcris exactement le passage surligné ou principal de cette page de livre, sans rien ajouter. Réponds uniquement avec le texte.',b64,false,true);
       askText('Citation transcrite — corrige si besoin',txt,t=>{
         if(!t)return;
         const b=db.books.find(x=>x.id===quoteBookId);if(!b)return;

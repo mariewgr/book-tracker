@@ -6,12 +6,21 @@ import {db,save} from '../core/state';
 import {closeModals,confetti,esc,toast,uid} from '../core/utils';
 import {render} from '../main';
 import {syncFeedForBook} from './feed';
-import {isbnClean,isbnMsg,searchMsg} from './isbn-scan';
+import {ficheMsgSet,isbnClean,isbnMsg,searchMsg} from './isbn-scan';
 import {logSession} from './quick-update';
 import {sagaNames} from './sagas';
 import {newShelf} from './shelves';
 
 export let editId=null,starVal=0;
+/* change à chaque ouverture du formulaire : sert à ignorer un résultat arrivé trop tard */
+export let formSeq=0;
+/* messages et résultats de recherche laissés par le livre précédent */
+function resetFormMessages(){
+  formSeq++;
+  ficheMsgSet('');isbnMsg('');searchMsg('');
+  document.getElementById('f_search').value='';
+  document.getElementById('searchResults').innerHTML='';
+}
 export function segPick(btn){[...btn.parentNode.children].forEach(b=>b.classList.remove('on'));btn.classList.add('on');}
 export function segVal(id){return document.querySelector('#'+id+' button.on').dataset.val;}
 export function segSet(id,val){[...document.querySelectorAll('#'+id+' button')].forEach(b=>b.classList.toggle('on',b.dataset.val===val));}
@@ -86,7 +95,7 @@ export function openAdd(){
   segSet('segRec','');renderSubRatings();renderSmut();
   document.getElementById('bookModalTitle').textContent='Ajouter un livre';
   ['f_titre','f_auteur','f_genre','f_pages','f_avis','f_isbn','f_couverture','f_spine','f_saga','f_tome','f_synopsis','f_dateParution'].forEach(i=>document.getElementById(i).value='');
-  isbnMsg('');updateParutionMsg();
+  resetFormMessages();updateParutionMsg();
   document.getElementById('f_langue').value='Français';
   document.getElementById('f_dateFin').value=new Date().toISOString().slice(0,10);
   document.getElementById('f_noDate').checked=false;
@@ -96,8 +105,6 @@ export function openAdd(){
   segSet('segFic','fiction');segSet('segStatut','tbr');segSet('segFormat','papier');
   document.getElementById('delBookBtn').classList.add('hidden');
   resetFormImgs();
-  document.getElementById('f_search').value='';
-  document.getElementById('searchResults').innerHTML='';searchMsg('');
   document.getElementById('sagaSug').innerHTML='';
   toggleStatutFields();renderStars();fillDatalists();
   document.getElementById('bookModal').classList.add('open');
@@ -115,7 +122,7 @@ export function openEdit(id){
   renderSubRatings();renderSmut();
   document.getElementById('bookModalTitle').textContent='Modifier le livre';
   document.getElementById('f_titre').value=b.titre;
-  document.getElementById('f_isbn').value=b.isbn||'';isbnMsg('');
+  document.getElementById('f_isbn').value=b.isbn||'';resetFormMessages();
   document.getElementById('f_couverture').value=b.couverture||'';
   document.getElementById('f_spine').value=b.spine||'';
   document.getElementById('f_auteur').value=b.auteur||'';
@@ -139,8 +146,6 @@ export function openEdit(id){
   segSet('segStatut',b.statut);segSet('segFormat',fmt(b));
   document.getElementById('delBookBtn').classList.remove('hidden');
   resetFormImgs();
-  document.getElementById('f_search').value='';
-  document.getElementById('searchResults').innerHTML='';searchMsg('');
   document.getElementById('sagaSug').innerHTML='';
   toggleStatutFields();renderStars();fillDatalists();
   document.getElementById('bookModal').classList.add('open');

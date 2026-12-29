@@ -1,9 +1,10 @@
 /* Recherche par ISBN, scanner de code-barres, analyse de fiche de lecture (Gemini). */
+import {localToday} from '../core/book-utils';
 import {t} from '../core/i18n';
 import {coverEl} from '../core/icons';
 import {esc,toast} from '../core/utils';
 import {NV_LANG} from './backup';
-import {renderSmut,renderStars,renderSubRatings,segSet,setFormNotes,toggleStatutFields,updateParutionMsg} from './book-form';
+import {formSeq,renderSmut,renderStars,renderSubRatings,segSet,setFormNotes,toggleStatutFields,updateParutionMsg} from './book-form';
 
 export const isbnClean=s=>(s||'').replace(/[^0-9Xx]/g,'');
 export function isbnMsg(txt,cls){const m=document.getElementById('isbnMsg');m.textContent=txt;m.className='isbnmsg '+(cls||'');}
@@ -16,8 +17,16 @@ export function pickFiche(){
   document.getElementById('fichePick').click();
 }
 /* Appel vision Gemini : modèles stables uniquement, bascule auto si quota/indispo */
-export const GEM_BASE=['models/gemini-2.5-flash','models/gemini-2.0-flash'];
-/* Autres modèles flash stables de la clé : n'est interrogé que si les deux modèles de base échouent */
+export const GEM_BASE=['models/gemini-3.5-flash-lite','models/gemini-3.6-flash']; /* le plus rapide d'abord */
+export const GEM_PRECIS=['models/gemini-3.6-flash','models/gemini-3.8-flash']; /* lecture fine (étoiles des fiches) */
+/* Réflexion au minimum utile : le réglage change selon la génération du modèle */
+export function gemThinking(model){
+  if(/gemini-2\.5/.test(model))return {thinkingBudget:0};
+  if(/gemini-3\.8/.test(model))return {thinkingLevel:'low'}; /* « minimal » refusé par ce modèle */
+  if(/gemini-3/.test(model))return {thinkingLevel:'minimal'};
+  return null;
+}
+/* Autres modèles flash stables de la clé : n'est interrogé que si les modèles choisis échouent */
 export async function gemMoreModels(){
   const more=[];
   try{
@@ -30,13 +39,13 @@ export async function gemMoreModels(){
         /flash/i.test(m.name)&&
         !/preview|exp|lite|image|tts|live|audio|thinking|8b|latest/i.test(m.name))
         .sort((a,b)=>b.name.localeCompare(a.name))
-        .forEach(m=>{if(!GEM_BASE.includes(m.name))more.push(m.name);});
+        .forEach(m=>more.push(m.name));
     }
   }catch(e){}
   return more;
 }
-/* `fast` : pas de phase de « réflexion » (modèles 2.5) — bien plus rapide pour une simple transcription */
-export async function gemVision(prompt,b64,json,fast,onTry){
+/* `fast` : réflexion réduite, délai maximum et 2e modèle en doublon si le 1er tarde */
+export async function gemVision(prompt,b64,json,fast,onTry,{models=GEM_BASE}={}){
   let lastErr='';
   const ctls=[];
   async function tryModel(model){
@@ -47,7 +56,8 @@ export async function gemVision(prompt,b64,json,fast,onTry){
     try{
       const cfg={temperature:0};
       if(json)cfg.response_mime_type='application/json';
-      if(fast&&/2\.5/.test(model))cfg.thinkingConfig={thinkingBudget:0};
+      const think=fast&&gemThinking(model);
+      if(think)cfg.thinkingConfig=think;
       const r=await fetch('https://generativelanguage.googleapis.com/v1beta/'+model+':generateContent',{
         method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':gemKey},signal:ctl?ctl.signal:undefined,
         body:JSON.stringify({
@@ -90,25 +100,51 @@ export async function gemVision(prompt,b64,json,fast,onTry){
     });
   }
   if(fast){
-    const t=await race(GEM_BASE);
+    const t=await race(models);
     ctls.forEach(c=>c.abort());
     if(t)return t;
-  }else for(const model of GEM_BASE){const t=await tryModel(model);if(t)return t;}
-  for(const model of await gemMoreModels()){const t=await tryModel(model);if(t)return t;}
+  }else for(const model of models){const t=await tryModel(model);if(t)return t;}
+  for(const model of await gemMoreModels()){
+    if(models.includes(model))continue;
+    const t=await tryModel(model);if(t)return t;
+  }
   throw new Error(lastErr||'aucun modèle Gemini disponible pour cette clé');
 }
 export const FICHE_PROMPT=`Voici la photo d'une fiche de lecture manuscrite en français. Extrais les informations et réponds UNIQUEMENT avec un JSON valide, sans commentaire, avec exactement ces clés (mets null si l'info est absente ou illisible) :
 {"titre":string,"auteur":string,"genre":string,"langue":string,"fmc":string,"mmc":string,"tropes":string,
-"note":0-5 (grande rangée d'étoiles : compte les étoiles coloriées/surlignées),
-"ecriture":0-5,"histoire":0-5,"personnages":0-5,"tension":0-5,"tristesse":0-5,"romance":0-5,"drole":0-5,"facile":0-5,"fin":0-5 (chaque catégorie : étoiles coloriées),
+"note":étoiles (la grande rangée d'étoiles),
+"ecriture":étoiles,"histoire":étoiles,"personnages":étoiles,"tension":étoiles,"tristesse":étoiles,"romance":étoiles,"drole":étoiles,"facile":étoiles,"fin":étoiles (une rangée par catégorie),
 "recommande":"oui" ou "non" (symbole entouré/colorié) ou null,
-"smut":0-5 (nombre de piments),
+"smut":piments (la rangée de piments),
+"dateFin":string (la « date de fin » de lecture, au format "AAAA-MM-JJ" ; sur la fiche elle est écrite à la française, jour puis mois puis année ; null si elle est absente ou sans année),
 "resume":string,"finNote":string (contenu de l'encadré Fin),"commentaires":string,
-"format":"papier" (si l'icône livre est cochée) ou "numerique" (si l'icône liseuse est cochée) ou null}`;
+"format":"papier" (si l'icône livre est cochée) ou "numerique" (si l'icône liseuse est cochée) ou null}
+
+Pour « étoiles » et « piments », ne donne PAS un total : réponds par une chaîne de 5 caractères, un par symbole de la rangée, de gauche à droite : "1" si ce symbole est colorié, surligné ou rempli, "0" s'il est resté vide (seulement son contour). Exemple : les trois premiers coloriés et les deux derniers vides → "11100". Examine les symboles un par un, rangée par rangée, sans supposer qu'une rangée ressemble à la précédente.`;
+/* Nombre d'étoiles d'une rangée : "11100" → 3 (un nombre simple est aussi accepté) */
+export function starCount(x){
+  const s=String(x==null?'':x).replace(/\s/g,'');
+  const n=/^[01]{2,}$/.test(s)?s.split('1').length-1:Math.round(+s||0);
+  return Math.max(0,Math.min(5,n));
+}
+/* Date de fin lue sur la fiche → "AAAA-MM-JJ", ou '' si absente, impossible ou dans le futur.
+   Accepte aussi l'écriture française "12/03/2026" ou "12.03.26" si le modèle la recopie. */
+export function ficheDate(x){
+  const s=String(x||'').trim();
+  let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/),y,mo,d;
+  if(m)[,y,mo,d]=m.map(Number);
+  else if((m=s.match(/^(\d{1,2})[\/.\- ](\d{1,2})[\/.\- ](\d{2}|\d{4})$/))){[,d,mo,y]=m.map(Number);if(y<100)y+=2000;}
+  else return '';
+  const iso=y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+  const check=new Date(Date.UTC(y,mo-1,d));
+  return check.toISOString().slice(0,10)===iso&&iso<=localToday()?iso:'';
+}
 export function onFichePicked(inp){
   const f=inp.files[0];inp.value='';
   if(!f)return;
   ficheMsgSet('⏳ Analyse de la fiche en cours…');
+  /* si un autre formulaire est ouvert entre-temps, ce résultat ne le concerne pas */
+  const seq=formSeq;
   const img=new Image();
   img.onload=async()=>{
     const maxH=1500,scale=Math.min(1,maxH/img.height);
@@ -118,11 +154,12 @@ export function onFichePicked(inp){
     URL.revokeObjectURL(img.src);
     const b64=c.toDataURL('image/jpeg',0.82).split(',')[1];
     try{
-      let txt=await gemVision(FICHE_PROMPT,b64,true);
+      let txt=await gemVision(FICHE_PROMPT,b64,true,true,null,{models:GEM_PRECIS});
+      if(seq!==formSeq)return;
       txt=txt.replace(/^```json\s*/i,'').replace(/```\s*$/,'').trim();
       applyFiche(JSON.parse(txt));
       ficheMsgSet('✅ Fiche analysée — vérifie et corrige si besoin','ok');
-    }catch(e){ficheMsgSet('⚠️ '+(e.message||'Analyse impossible — réessaie avec une photo plus nette'),'err');}
+    }catch(e){if(seq===formSeq)ficheMsgSet('⚠️ '+(e.message||'Analyse impossible — réessaie avec une photo plus nette'),'err');}
   };
   img.onerror=()=>ficheMsgSet('Image illisible 😕','err');
   img.src=URL.createObjectURL(f);
@@ -134,7 +171,13 @@ export function applyFiche(v){
   set('f_resume',v.resume);set('f_finNote',v.finNote);set('f_avis',v.commentaires);
   if(v.format==='papier'||v.format==='numerique')segSet('segFormat',v.format);
   segSet('segStatut','done');
-  const n=x=>Math.max(0,Math.min(5,Math.round(+x||0)));
+  const fin=ficheDate(v.dateFin);
+  if(fin){
+    document.getElementById('f_dateFin').value=fin;
+    document.getElementById('f_noDate').checked=false;
+    document.getElementById('f_dateFin').disabled=false;
+  }
+  const n=starCount;
   setFormNotes(n(v.note),{ecriture:n(v.ecriture),histoire:n(v.histoire),personnages:n(v.personnages),
     tension:n(v.tension),tristesse:n(v.tristesse),romance:n(v.romance),
     drole:n(v.drole),facile:n(v.facile),fin:n(v.fin)},n(v.smut));
