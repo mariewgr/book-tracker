@@ -315,6 +315,55 @@ alter table public.bibli_public_profiles add column if not exists html text defa
 
 Dès qu'un compte enregistre son Profil (ou synchronise), les sections cochées dans **Profil → Visible publiquement** (lecture en cours, statistiques, étagères, badges) sont envoyées telles quelles. Cliquer sur la photo/le nom d'un·e ami·e affiche désormais son vrai profil, avec exactement ce qu'iel a choisi de montrer — plus seulement ses livres terminés.
 
+### g) Garder la version précédente de chaque bibliothèque (recommandé)
+
+Ce script ajoute à la table `bibli` une copie de la version **juste avant** la dernière
+sauvegarde. C'est la base qui la remplit toute seule (trigger), rien à changer dans l'app.
+
+```sql
+alter table public.bibli
+  add column if not exists previous_data jsonb,
+  add column if not exists previous_updated_at timestamptz;
+
+create or replace function public.bibli_keep_previous()
+returns trigger language plpgsql as $$
+begin
+  if new.data is distinct from old.data then
+    new.previous_data := old.data;
+    new.previous_updated_at := old.updated_at;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists bibli_keep_previous on public.bibli;
+create trigger bibli_keep_previous before update on public.bibli
+  for each row execute function public.bibli_keep_previous();
+```
+
+**Attention :** une seule version est gardée. La sauvegarde suivante la remplace, donc en cas
+de problème, ne modifie plus rien dans l'app et restaure tout de suite.
+
+Pour comparer les deux versions (mets ton e-mail) :
+
+```sql
+select updated_at, jsonb_array_length(data->'books') as livres,
+       previous_updated_at, jsonb_array_length(previous_data->'books') as livres_avant
+from public.bibli
+where user_id = (select id from auth.users where email = 'toi@example.com');
+```
+
+Pour restaurer la version précédente (la version remplacée devient à son tour la
+« précédente », donc c'est réversible) :
+
+```sql
+update public.bibli
+set data = jsonb_set(previous_data, '{meta,updatedAt}',
+                     to_jsonb((extract(epoch from now()) * 1000)::bigint)),
+    updated_at = now()
+where user_id = (select id from auth.users where email = 'toi@example.com')
+  and previous_data is not null;
+```
+
 ## 4. À savoir
 
 - **Tes données restent sur ton téléphone** (rien n'est envoyé en ligne). Personne d'autre ne voit tes livres, même si l'URL est publique.
