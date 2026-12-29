@@ -1,6 +1,7 @@
 /* Export/import de sauvegarde (JSON natif + conversion Book Nova). */
 import {t} from '../core/i18n';
 import {uploadFile} from '../core/images';
+import {mergeBackup,mergeProfile} from '../core/merge';
 import {db,normalizeDb,save,setDb} from '../core/state';
 import {sbUser} from '../core/supabase';
 import {closeModals,openDlg,toast,uid} from '../core/utils';
@@ -75,40 +76,29 @@ export function importData(input){
       if(!Array.isArray(d.books))throw 0;
       /* Book Nova ou format natif ? */
       const isNative=!d.books.length||d.books[0].titre!==undefined;
-      const inc=isNative?{books:d.books,loans:d.loans||[],sessions:d.sessions||[],shelves:d.shelves||[],ranking:d.ranking||[],tandems:d.tandems||[],settings:d.settings||db.settings}:fromBookNova(d);
+      const inc=isNative?{books:d.books,loans:d.loans||[],sessions:d.sessions||[],shelves:d.shelves||[],ranking:d.ranking||[],tandems:d.tandems||[],settings:d.settings||db.settings,profile:d.profile,discover:d.discover}:fromBookNova(d);
       const apply=merge=>{
-        let addedCount=inc.books.length;
+        let result=null;
         if(merge){
-          const ids=new Set(db.books.map(b=>b.id));
-          const newBooks=inc.books.filter(b=>!ids.has(b.id));
-          addedCount=newBooks.length;
-          db.books.push(...newBooks);
-          const lids=new Set(db.loans.map(l=>l.id));
-          db.loans.push(...(inc.loans||[]).filter(l=>!lids.has(l.id)));
-          const skey=s=>s.date+'|'+s.bookId;
-          const sids=new Set(db.sessions.map(skey));
-          db.sessions.push(...(inc.sessions||[]).filter(s=>!sids.has(skey(s))));
-          const shids=new Set(db.shelves.map(s=>s.id));
-          db.shelves.push(...(inc.shelves||[]).filter(s=>!shids.has(s.id)));
-          const rids=new Set(db.ranking.map(r=>r.type+'|'+r.id));
-          db.ranking.push(...(inc.ranking||[]).filter(r=>!rids.has(r.type+'|'+r.id)));
-          const tids=new Set(db.tandems.map(g=>g.id));
-          db.tandems.push(...(inc.tandems||[]).filter(g=>!tids.has(g.id)));
+          result=mergeBackup(db,inc,{nova:!isNative});
+          normalizeDb(db);
         }else{
-          setDb(normalizeDb({books:inc.books,loans:inc.loans||[],sessions:inc.sessions||[],shelves:inc.shelves||[],ranking:inc.ranking||[],tandems:inc.tandems||[],settings:inc.settings||db.settings}));
+          setDb(normalizeDb({books:inc.books,loans:inc.loans||[],sessions:inc.sessions||[],shelves:inc.shelves||[],ranking:inc.ranking||[],tandems:inc.tandems||[],settings:inc.settings||db.settings,
+            profile:mergeProfile(db.profile,inc.profile),discover:inc.discover||db.discover}));
         }
         save();closeModals();render();
         /* Convertit en arrière-plan toute couverture encore en base64 (import hors ligne, vieille
            sauvegarde…) vers notre storage — sinon la sync peut échouer silencieusement si le total
            dépasse la taille de requête acceptée par Supabase (gros fichiers d'import notamment). */
         cacheAllCoversQuiet();
-        toast(merge
-          ?'Import réussi ✅ '+addedCount+' nouveau'+(addedCount>1?'x':'')+' livre'+(addedCount>1?'s':'')+' ajouté'+(addedCount>1?'s':'')+' ('+db.books.length+' au total)'+(isNative?'':' — Book Nova')
-          :'Import réussi ✅ '+addedCount+' livre'+(addedCount>1?'s':'')+' ('+db.books.length+' au total)'+(isNative?'':' — Book Nova'));
+        const n=inc.books.length,pl=x=>x>1?'s':'',via=isNative?'':' — Book Nova';
+        toast(result
+          ?'Import réussi ✅ '+result.updated+' livre'+pl(result.updated)+' mis à jour, '+result.added+' ajouté'+pl(result.added)+' ('+db.books.length+' au total)'+via
+          :'Import réussi ✅ '+n+' livre'+pl(n)+' ('+db.books.length+' au total)'+via);
       };
       if(db.books.length)
         openDlg('Ta bibliothèque contient déjà '+db.books.length+' livres. Que faire de l\'import ('+inc.books.length+' livres) ?',null,[
-          {label:'Fusionner (ajouter)',fn:()=>apply(true)},
+          {label:'Fusionner (mettre à jour et ajouter)',fn:()=>apply(true)},
           {label:'Tout remplacer',danger:true,fn:()=>apply(false)},
           {label:'Annuler',ghost:true}
         ]);
