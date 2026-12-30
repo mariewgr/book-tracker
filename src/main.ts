@@ -48,8 +48,8 @@ export function render(){
 export async function loadLocalData(uid){
   resetDb(uid);
   try{
-    let d=await idbGet(dbKey(uid));
-    const base:any=await idbGet(baseKey(uid));
+    let d=await idbGet<{books?:unknown[]}>(dbKey(uid));
+    const base=await idbGet<{at:string|null,data:object}>(baseKey(uid));
     /* ancienne copie unique (IndexedDB ou localStorage) : reprise seulement par le compte qui
        était connecté sur cet appareil au moment de la mise à jour, jamais par un autre */
     if(!d&&legacyOwner===uid){
@@ -75,7 +75,8 @@ export async function loadLocalData(uid){
 }
 document.getElementById('fab').innerHTML=icSvg('book')+'<span class="plus">+</span>';
 initAuth();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* pas en développement : le cache servirait d'anciennes versions du code */
+if(import.meta.env.PROD&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* Tirer pour rafraîchir : remplace l'ancien bouton — actif sur tout écran (tabs, connexion…),
    sauf si une modale est ouverte (pour ne pas recharger et perdre une saisie en cours). */

@@ -5,7 +5,7 @@ import {coverEl,icSvg} from '../core/icons';
 import {setImgTarget} from '../core/images';
 import {db} from '../core/state';
 import {cloudAction,sbClient,sbUser} from '../core/supabase';
-import {askConfirm,esc,toast,uid} from '../core/utils';
+import {askConfirm,esc,inputEl,toast,uid} from '../core/utils';
 import {avatarHTML,loadNames,openFriendProfile} from './friends';
 import {bookMatch} from './library';
 import {bookDataAttr,openBookPreview} from './profile-visitor';
@@ -59,7 +59,7 @@ export async function renderFeed(){
   const items=[
     ...feedRows.map(r=>({type:'book',date:r.date_fin||r.updated_at,data:r})),
     ...postRows.map(r=>({type:'post',date:r.created_at,data:r}))
-  ].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  ].sort((a,b)=>+new Date(b.date)-+new Date(a.date));
   /* commentaires dépliés et en cours d'écriture : remis en place après le nouveau rendu */
   const opened=[...el.querySelectorAll('[id^="comments-"]:not(.hidden)')].map(x=>x.id);
   const drafts=[...el.querySelectorAll<HTMLInputElement>('[id^="cinput-"]')].filter(x=>x.value||x===document.activeElement)
@@ -146,10 +146,10 @@ export function openPostCompose(){
   const c1=document.getElementById('postComposeModal');
   if(!sbUser){toast('Connecte-toi (compte cloud, voir ⚙️) pour publier');return;}
   pcPhotos=[];pcBookId='';
-  document.getElementById('pc_texte').value='';
+  inputEl('pc_texte').value='';
   document.getElementById('pc_photos').innerHTML='';
   const msg=document.getElementById('pc_msg');msg.textContent='';msg.className='isbnmsg';
-  document.getElementById('pc_bookSearch').value='';
+  inputEl('pc_bookSearch').value='';
   document.getElementById('pc_bookResults').innerHTML='';
   renderPcBookChip();
   c1.classList.add('open');
@@ -165,12 +165,12 @@ export function renderPcBookChip(){
 export function clearPcBook(){pcBookId='';renderPcBookChip();}
 export function pcPickBook(id){
   pcBookId=id;
-  document.getElementById('pc_bookSearch').value='';
+  inputEl('pc_bookSearch').value='';
   document.getElementById('pc_bookResults').innerHTML='';
   renderPcBookChip();
 }
 export function renderPcBookResults(){
-  const q=document.getElementById('pc_bookSearch').value.toLowerCase().trim();
+  const q=inputEl('pc_bookSearch').value.toLowerCase().trim();
   const el=document.getElementById('pc_bookResults');
   if(!q){el.innerHTML='';return;}
   const list=db.books.filter(b=>bookMatch(b,q)).slice(0,8);
@@ -192,7 +192,7 @@ export function renderPcPhotos(){
 }
 export function removePcPhoto(i){pcPhotos.splice(i,1);renderPcPhotos();}
 export async function submitPost(){
-  const texte=document.getElementById('pc_texte').value.trim();
+  const texte=inputEl('pc_texte').value.trim();
   const bookId=pcBookId;
   const msg=document.getElementById('pc_msg');
   if(!texte&&!pcPhotos.length&&!bookId){msg.className='isbnmsg err';msg.textContent='Ajoute au moins un texte, une photo ou un livre.';return;}

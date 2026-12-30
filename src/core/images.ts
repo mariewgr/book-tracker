@@ -2,7 +2,7 @@
 import {t} from './i18n';
 import {db,save,saveLocal} from './state';
 import {sbClient,sbUser,scheduleSync} from './supabase';
-import {toast} from './utils';
+import {inputEl,toast} from './utils';
 import {render} from '../main';
 import {openInfo} from '../pages/book-info';
 import {pcPhotos,renderPcPhotos} from '../pages/feed';
@@ -184,7 +184,7 @@ export async function reRognerImage(url,onCropped){
 }
 /* Depuis le formulaire d'ajout/édition (champ Couverture ou Tranche encore non enregistré). */
 export function reRognerField(field){
-  const inp=document.getElementById(field==='couverture'?'f_couverture':'f_spine');
+  const inp=inputEl(field==='couverture'?'f_couverture':'f_spine');
   reRognerImage(inp.value,dataUrl=>{
     inp.value=dataUrl;
     const m=document.getElementById(field==='couverture'?'covMsg':'spMsg');
@@ -206,7 +206,7 @@ export function reRognerBookImage(id,field){
 /* ---------- Rognage photo (couverture / tranche), sans dépendance externe ---------- */
 export let cropState=null;
 export function openCropper(src,onDone){
-  const imEl=document.getElementById('cropImgEl');
+  const imEl=document.getElementById('cropImgEl') as HTMLImageElement;
   /* Le modal doit être ouvert (donc mis en page) AVANT de mesurer clientWidth/Height,
      sinon l'image est encore display:none et ces mesures valent 0. */
   document.getElementById('cropModal').classList.add('open');
@@ -243,8 +243,9 @@ export function cropClamp(){
   let mode=null,startX=0,startY=0,startBox=null;
   wrap.addEventListener('pointerdown',e=>{
     if(!cropState)return;
-    const handle=e.target.closest('.cropHandle');
-    const box=e.target.closest('#cropBox');
+    const target=e.target as Element;
+    const handle=target.closest<HTMLElement>('.cropHandle');
+    const box=target.closest('#cropBox');
     if(!handle&&!box)return;
     e.preventDefault();
     mode=handle?handle.dataset.c:'move';
@@ -278,7 +279,7 @@ export function closeCropper(apply){
   const scaleX=natW/dispW,scaleY=natH/dispH;
   const c=document.createElement('canvas');
   c.width=Math.round(b.w*scaleX);c.height=Math.round(b.h*scaleY);
-  c.getContext('2d').drawImage(document.getElementById('cropImgEl'),
+  c.getContext('2d').drawImage(document.getElementById('cropImgEl') as HTMLImageElement,
     b.x*scaleX,b.y*scaleY,b.w*scaleX,b.h*scaleY,0,0,c.width,c.height);
   onDone(c.toDataURL('image/jpeg',0.9));
 }

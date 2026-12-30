@@ -1,6 +1,6 @@
 /* Écran de connexion (page dédiée, plein écran). */
 import {handleSession,initAuth,sbClient,withTimeout} from '../core/supabase';
-import {toast} from '../core/utils';
+import {inputEl,toast} from '../core/utils';
 
 export let authMode='signin';
 export function renderAuthMode(){
@@ -22,8 +22,8 @@ export function translateAuthError(msg){
   return msg;
 }
 export async function handleAuthSubmit(){
-  const email=(document.getElementById('authEmail').value||'').trim();
-  const password=document.getElementById('authPassword').value;
+  const email=(inputEl('authEmail').value||'').trim();
+  const password=inputEl('authPassword').value;
   const errEl=document.getElementById('authError');
   errEl.className='isbnmsg err';errEl.textContent='';
   if(!email||!password){errEl.textContent='Renseigne un email et un mot de passe.';return;}
@@ -31,7 +31,7 @@ export async function handleAuthSubmit(){
   let c;
   try{c=await withTimeout(sbClient(),8000);}catch(e){c=null;}
   if(!c){errEl.textContent="Impossible de joindre Supabase (réseau ou configuration).";return;}
-  const btn=document.getElementById('authSubmitBtn');
+  const btn=inputEl('authSubmitBtn');
   btn.disabled=true;
   try{
     if(authMode==='signup'){
@@ -65,7 +65,7 @@ export async function signInWithOAuth(provider){
   if(error){errEl.className='isbnmsg err';errEl.textContent=translateAuthError(error.message||String(error));}
 }
 export async function handleForgotPassword(){
-  const email=(document.getElementById('authEmail').value||'').trim();
+  const email=(inputEl('authEmail').value||'').trim();
   const errEl=document.getElementById('authError');
   errEl.className='isbnmsg err';errEl.textContent='';
   if(!email){errEl.textContent='Renseigne ton email ci-dessus, puis clique à nouveau sur « Mot de passe oublié ? ».';return;}
@@ -73,7 +73,7 @@ export async function handleForgotPassword(){
   let c;
   try{c=await withTimeout(sbClient(),8000);}catch(e){c=null;}
   if(!c){errEl.textContent="Impossible de joindre Supabase (réseau ou configuration).";return;}
-  const btn=document.getElementById('authForgotBtn');
+  const btn=inputEl('authForgotBtn');
   btn.disabled=true;
   try{
     const {error}=await c.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
@@ -92,14 +92,14 @@ export function showResetScreen(){
   document.getElementById('resetCard').classList.remove('hidden');
 }
 export async function handleResetPassword(){
-  const pwd=document.getElementById('resetPassword').value;
+  const pwd=inputEl('resetPassword').value;
   const errEl=document.getElementById('resetError');
   errEl.className='isbnmsg err';errEl.textContent='';
   if(!pwd||pwd.length<6){errEl.textContent='Mot de passe trop court (6 caractères minimum).';return;}
   let c;
   try{c=await withTimeout(sbClient(),8000);}catch(e){c=null;}
   if(!c){errEl.textContent="Impossible de joindre Supabase (réseau ou configuration).";return;}
-  const btn=document.getElementById('resetSubmitBtn');
+  const btn=inputEl('resetSubmitBtn');
   btn.disabled=true;
   try{
     const {data:sessData}=await c.auth.getSession();

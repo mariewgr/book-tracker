@@ -583,7 +583,9 @@ book-tracker/
       images.ts       sélection/compression/rognage de photo + stockage cloud
     pages/            un fichier par page/fonctionnalité (accueil, bibliothèque, étagères,
                       formulaire livre, fiche livre, défi, stats, réglages, amis, fil…)
-  public/             images, manifest, service worker — copiés tels quels au build
+  tests/              tests automatiques : l'app face à un faux Supabase (sync, journal…)
+  public/             images, manifest, service worker — copiés au build, qui inscrit dans
+                      sw.js la liste des fichiers à garder hors ligne
   package.json, vite.config.ts, tsconfig.json
 ```
 
@@ -595,6 +597,13 @@ autres fichiers (`core/` ou `pages/`) — modules ES standard, assemblés par Vi
 ```bash
 npm install   # une seule fois
 npm run dev   # démarre le serveur de développement (rechargement automatique)
+```
+
+**Vérifier avant d'envoyer** (types + tests ; GitHub Actions le refait à chaque push et ne publie
+rien en cas d'échec) :
+
+```bash
+npm run check
 ```
 
 **Construire la version publiée** (fait automatiquement par GitHub Actions à chaque push,

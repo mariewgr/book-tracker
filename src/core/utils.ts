@@ -3,11 +3,13 @@ import {t} from './i18n';
 
 export const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 export const esc=s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* Champ ou bouton du HTML, toujours présent : typé pour lire value, checked, disabled… */
+export const inputEl=(id:string)=>document.getElementById(id) as HTMLInputElement;
 /* Dialogues intégrés (prompt/confirm/alert natifs bloqués en PWA iOS) */
 export let dlgBtns=[];
 export function openDlg(title,input,buttons){
   document.getElementById('dlgTitle').textContent=title;
-  const inp=document.getElementById('dlgInput');
+  const inp=inputEl('dlgInput');
   if(input!==null){inp.classList.remove('hidden');inp.value=input;setTimeout(()=>inp.focus(),150);}
   else inp.classList.add('hidden');
   dlgBtns=buttons;
@@ -17,12 +19,12 @@ export function openDlg(title,input,buttons){
 }
 export function dlgAct(i){
   const b=dlgBtns[i];
-  const v=document.getElementById('dlgInput').value;
+  const v=inputEl('dlgInput').value;
   document.getElementById('dlg').classList.remove('open');
   if(b&&b.fn)b.fn(v);
 }
 export function askText(title,def,fn){openDlg(title,def||'',[{label:'OK',fn:v=>fn((v||'').trim())},{label:'Annuler',ghost:true}]);}
-export function askConfirm(title,fn,label){openDlg(title,null,[{label:label||'Confirmer',danger:true,fn:()=>fn()},{label:'Annuler',ghost:true}]);}
+export function askConfirm(title,fn,label?){openDlg(title,null,[{label:label||'Confirmer',danger:true,fn:()=>fn()},{label:'Annuler',ghost:true}]);}
 export function confetti(){
   const cols=['#c9a2ff','#f5c86e','#6ee7a8','#ff8a8a','#7fc5ff'];
   for(let i=0;i<36;i++){
@@ -36,14 +38,15 @@ export function confetti(){
     setTimeout(()=>p.remove(),3300);
   }
 }
+let toastTimer;
 export function toast(msg){
   let t=document.getElementById('toast');
   if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t);}
   t.textContent=msg;t.className='show';
-  clearTimeout(t._h);t._h=setTimeout(()=>t.className='',3000);
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.className='',3000);
 }
 /* Réordonnancement par glisser-déposer (poignée ⠿, tactile + souris) */
-export function makeSortable(container,onDone,itemSel){
+export function makeSortable(container,onDone,itemSel?){
   if(!container)return;
   itemSel=itemSel||'.sitem';
   container._onDone=onDone;

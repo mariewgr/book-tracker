@@ -78,11 +78,11 @@ export function importData(input){
   const r=new FileReader();
   r.onload=()=>{
     try{
-      const d=JSON.parse(r.result);
+      const d=JSON.parse(r.result as string);
       if(!Array.isArray(d.books))throw 0;
       /* Book Nova ou format natif ? */
       const isNative=!d.books.length||d.books[0].titre!==undefined;
-      const inc=isNative?{books:d.books,loans:d.loans||[],sessions:d.sessions||[],shelves:d.shelves||[],ranking:d.ranking||[],tandems:d.tandems||[],settings:d.settings||db.settings,profile:d.profile,discover:d.discover}:fromBookNova(d);
+      const inc:Record<string,any>=isNative?{books:d.books,loans:d.loans||[],sessions:d.sessions||[],shelves:d.shelves||[],ranking:d.ranking||[],tandems:d.tandems||[],settings:d.settings||db.settings,profile:d.profile,discover:d.discover}:fromBookNova(d);
       const apply=merge=>{
         let result=null;
         if(merge){

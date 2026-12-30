@@ -1,11 +1,11 @@
 /* Page Sagas. */
 import {coverEl,icSvg} from '../core/icons';
 import {db} from '../core/state';
-import {esc} from '../core/utils';
+import {esc,inputEl} from '../core/utils';
 import {openInfo} from './book-info';
 import {bookMatch,fillFilterSelects,filtersActive,pickerMatch} from './library';
 
-export const sagaNames=()=>[...new Set(db.books.map(b=>b.saga).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+export const sagaNames=()=>[...new Set<string>(db.books.map(b=>b.saga).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
 export const sagaBooks=n=>db.books.filter(b=>b.saga===n).sort((a,b)=>(a.tome||99)-(b.tome||99));
 export function sagaMatch(n,q){
   return n.toLowerCase().includes(q)||sagaBooks(n).some(b=>bookMatch(b,q));
@@ -14,9 +14,9 @@ export function renderSagas(){
   const el=document.getElementById('sagaList');if(!el)return;
   fillFilterSelects('sagaListStatus','sagaListGenre',null);
   const active=filtersActive('sagaListStatus','sagaListGenre',null);
-  const q=(document.getElementById('sagaSearch').value||'').toLowerCase().trim();
-  const completion=document.getElementById('sagaCompletion').value;
-  const sort=document.getElementById('sagaSort').value;
+  const q=(inputEl('sagaSearch').value||'').toLowerCase().trim();
+  const completion=inputEl('sagaCompletion').value;
+  const sort=inputEl('sagaSort').value;
   let names=sagaNames();
   if(active)names=names.filter(n=>sagaBooks(n).some(b=>pickerMatch(b,'sagaListStatus','sagaListGenre',null)));
   if(q)names=names.filter(n=>sagaMatch(n,q));

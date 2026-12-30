@@ -4,7 +4,7 @@ import {t} from '../core/i18n';
 import {db} from '../core/state';
 import {esc,toast} from '../core/utils';
 
-export function statCard(title,variants,idx){
+export function statCard(title,variants,idx?){
   idx=idx||0;
   if(variants.length===1)return `<div class="stat"><div class="n">${variants[0].n}</div><div class="l">${esc(title)}</div></div>`;
   const dots=`<div class="dots">${variants.map((_,i)=>`<span class="${i===idx?'on':''}"></span>`).join('')}</div>`;
@@ -19,7 +19,7 @@ export function cycleStat(el){
   el.querySelector('.sub').textContent=variants[idx].sub;
   el.querySelectorAll('.dots span').forEach((d,i)=>d.classList.toggle('on',i===idx));
 }
-export function bars(counts,total){
+export function bars(counts:Record<string,number>,total){
   const entries=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
   if(!entries.length)return '<div style="color:var(--txt2);font-size:.85rem;padding:4px 2px">Pas encore de données.</div>';
   return entries.map(([k,v])=>`<div class="barrow">
@@ -91,7 +91,7 @@ export function genRecap(){
   const done=db.books.filter(b=>b.statut==='done'&&b.dateFin&&b.dateFin.startsWith(String(y)));
   if(!done.length){toast('Aucun livre terminé en '+y+' pour l\'instant 😉');return;}
   const pages=done.reduce((t,b)=>t+(b.pages||0),0);
-  const top=(fn)=>{const c={};done.forEach(b=>{const k=fn(b);if(k)c[k]=(c[k]||0)+1;});return Object.entries(c).sort((a,b)=>b[1]-a[1])[0];};
+  const top=(fn)=>{const c:Record<string,number>={};done.forEach(b=>{const k=fn(b);if(k)c[k]=(c[k]||0)+1;});return Object.entries(c).sort((a,b)=>b[1]-a[1])[0];};
   const tg=top(b=>b.genre),ta=top(b=>b.auteur);
   const best=[...done].sort((a,b)=>(b.note||0)-(a.note||0))[0];
   const cv=document.createElement('canvas');cv.width=1080;cv.height=1350;
@@ -119,7 +119,7 @@ export function genRecap(){
   cv.toBlob(blob=>{
     if(!blob){toast('Impossible de générer l\'image 😕');return;}
     recapBlob=blob;recapYear=y;
-    document.getElementById('recapImg').src=URL.createObjectURL(blob);
+    (document.getElementById('recapImg') as HTMLImageElement).src=URL.createObjectURL(blob);
     document.getElementById('recapModal').classList.add('open');
   },'image/png');
 }

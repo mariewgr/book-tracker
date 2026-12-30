@@ -40,7 +40,7 @@ export const SPR_FILES={
   soon:'soon.png',clock:'clock.png',crystalball:'crystalball.png',
   loading:'loading.png',sync:'sync.png'
 };
-export function applySpr(root){
+export function applySpr(root?){
   (root||document).querySelectorAll('[data-spr]').forEach(el=>{
     const f=SPR_FILES[el.dataset.spr];if(!f)return;
     const px=+el.dataset.sprSize||22;
@@ -59,7 +59,7 @@ export function imgFallback(el,cls,n){
   d.className=cls;d.innerHTML=icSvg(n);
   el.replaceWith(d);
 }
-export function coverEl(url,cls,icon){
+export function coverEl(url,cls?,icon?){
   const c='cover '+(cls||'');
   if(!url)return `<div class="${c} ph">${icSvg(icon||'book')}</div>`;
   return `<img class="${c}" src="${esc(url)}" loading="lazy" alt=""

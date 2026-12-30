@@ -3,31 +3,31 @@ import {t} from '../core/i18n';
 import {cacheExternalImage,formImgs,uploadImage} from '../core/images';
 import {db,save} from '../core/state';
 import {sbClient,sbUser} from '../core/supabase';
-import {esc,toast} from '../core/utils';
+import {esc,inputEl,toast} from '../core/utils';
 import {render} from '../main';
 import {openInfo} from './book-info';
 import {isbnClean} from './isbn-scan';
 
 export let sfTarget=null;
-export function sfMsgSet(t,cls){const m=document.getElementById('sfMsg');m.textContent=t;m.className='isbnmsg '+(cls||'');}
+export function sfMsgSet(t,cls?){const m=document.getElementById('sfMsg');m.textContent=t;m.className='isbnmsg '+(cls||'');}
 export async function openSpineFind(kind,id){
   sfTarget={kind,id};
   document.getElementById('sfGrid').innerHTML='';
   document.getElementById('spineFindModal').classList.add('open');
   let titre,auteur;
   if(kind==='form'){
-    titre=document.getElementById('f_titre').value.trim();
-    auteur=document.getElementById('f_auteur').value.trim();
+    titre=inputEl('f_titre').value.trim();
+    auteur=inputEl('f_auteur').value.trim();
   }else{
     const b=db.books.find(x=>x.id===id);if(!b)return;
     titre=b.titre;auteur=b.auteur||'';
   }
   if(!titre){sfMsgSet('Renseigne d\'abord le titre du livre','err');return;}
-  document.getElementById('sfCommQ').value=titre;
+  inputEl('sfCommQ').value=titre;
   document.getElementById('sfCommGrid').innerHTML='';
   document.getElementById('sfCommMsg').textContent='';document.getElementById('sfCommMsg').className='isbnmsg';
   searchCommunitySpines();
-  document.getElementById('sfGoogle').href=
+  (document.getElementById('sfGoogle') as HTMLAnchorElement).href=
     'https://www.google.com/search?tbm=isch&q='+encodeURIComponent(titre+' '+auteur+' tranche livre book spine');
   sfMsgSet('Recherche des tranches de « '+titre+' »…');
   const items=[],seen=new Set();
@@ -62,7 +62,7 @@ export async function openSpineFind(kind,id){
 export function chooseSpine(url){
   if(!sfTarget)return;
   if(sfTarget.kind==='form'){
-    document.getElementById('f_spine').value=url;
+    inputEl('f_spine').value=url;
     formImgs.spine='';
     const m=document.getElementById('spMsg');
     if(m){m.textContent='✅ Tranche choisie en ligne';m.className='isbnmsg ok';}
@@ -76,9 +76,9 @@ export function chooseSpine(url){
 /* ---------- Tranches communautaires (Supabase : bibli_spines) ---------- */
 export function currentBookMeta(kind,id){
   if(kind==='form')return{
-    titre:document.getElementById('f_titre').value.trim(),
-    auteur:document.getElementById('f_auteur').value.trim(),
-    isbn:isbnClean(document.getElementById('f_isbn').value)
+    titre:inputEl('f_titre').value.trim(),
+    auteur:inputEl('f_auteur').value.trim(),
+    isbn:isbnClean(inputEl('f_isbn').value)
   };
   const b=db.books.find(x=>x.id===id)||{};
   return{titre:b.titre||'',auteur:b.auteur||'',isbn:b.isbn||''};
@@ -92,7 +92,7 @@ export async function contributeSpine(titre,auteur,isbn,url){
   }catch(e){}
 }
 export async function searchCommunitySpines(){
-  const q=document.getElementById('sfCommQ').value.trim();
+  const q=inputEl('sfCommQ').value.trim();
   const grid=document.getElementById('sfCommGrid'),msg=document.getElementById('sfCommMsg');
   grid.innerHTML='';
   if(!q){msg.textContent='Tape un titre ou un auteur';msg.className='isbnmsg err';return;}
@@ -131,14 +131,14 @@ export function openSpineCam(target){
   navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false})
     .then(st=>{
       scStream=st;
-      const v=document.getElementById('scVideo');
+      const v=document.getElementById('scVideo') as HTMLVideoElement;
       v.srcObject=st;v.play();
       scTimer=setInterval(scDetect,350);
     })
     .catch(()=>{closeSpineCam();toast("Impossible d'accéder à la caméra 😕");});
 }
 export function scDetect(){
-  const v=document.getElementById('scVideo');
+  const v=document.getElementById('scVideo') as HTMLVideoElement;
   if(!v.videoWidth)return;
   const W=96,H=Math.max(32,Math.round(W*v.videoHeight/v.videoWidth));
   scCv.width=W;scCv.height=H;
@@ -181,7 +181,7 @@ export function scDetect(){
   }
 }
 export function spineShoot(){
-  const v=document.getElementById('scVideo');
+  const v=document.getElementById('scVideo') as HTMLVideoElement;
   if(!v.videoWidth)return;
   let sx=0,sw=v.videoWidth;
   if(scRange){
@@ -193,7 +193,7 @@ export function spineShoot(){
   c.width=Math.round(sw*scale);c.height=Math.round(v.videoHeight*scale);
   c.getContext('2d').drawImage(v,sx,0,sw,v.videoHeight,0,0,c.width,c.height);
   scDataUrl=c.toDataURL('image/jpeg',0.78);
-  document.getElementById('scPreview').src=scDataUrl;
+  (document.getElementById('scPreview') as HTMLImageElement).src=scDataUrl;
   document.getElementById('scPreviewWrap').classList.remove('hidden');
   document.getElementById('scShot').classList.add('hidden');
   document.getElementById('scMsg').textContent=scRange?'Recadrée sur la tranche repérée ✂️':'Pas de tranche repérée — image entière conservée';
@@ -205,7 +205,7 @@ export function spineRetake(){
   scDataUrl=null;
   document.getElementById('scPreviewWrap').classList.add('hidden');
   document.getElementById('scShot').classList.remove('hidden');
-  const v=document.getElementById('scVideo');
+  const v=document.getElementById('scVideo') as HTMLVideoElement;
   v.play();
   if(!scTimer)scTimer=setInterval(scDetect,350);
 }
@@ -227,7 +227,7 @@ export async function spineUse(){
 export function closeSpineCam(){
   if(scTimer){clearInterval(scTimer);scTimer=null;}
   if(scStream){scStream.getTracks().forEach(t=>t.stop());scStream=null;}
-  const v=document.getElementById('scVideo');if(v)v.srcObject=null;
+  const v=document.getElementById('scVideo') as HTMLVideoElement;if(v)v.srcObject=null;
   document.getElementById('spineCamModal').classList.remove('open');
 }
 

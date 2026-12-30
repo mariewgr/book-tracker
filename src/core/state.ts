@@ -22,16 +22,16 @@ export function normalizeDb(d){
 export let db=normalizeDb({});
 /* Stockage local : IndexedDB (~centaines de Mo), migration auto depuis localStorage */
 export function idbOpen(){
-  return new Promise((res,rej)=>{
+  return new Promise<IDBDatabase>((res,rej)=>{
     const r=indexedDB.open('mabibli',1);
     r.onupgradeneeded=()=>r.result.createObjectStore('kv');
     r.onsuccess=()=>res(r.result);
     r.onerror=()=>rej(r.error);
   });
 }
-export async function idbGet(k){
+export async function idbGet<T>(k){
   const d=await idbOpen();
-  return new Promise((res,rej)=>{
+  return new Promise<T>((res,rej)=>{
     const t=d.transaction('kv').objectStore('kv').get(k);
     t.onsuccess=()=>res(t.result);t.onerror=()=>rej(t.error);
   });

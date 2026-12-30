@@ -6,7 +6,7 @@ import {t} from '../core/i18n';
 import {fmt,localToday} from '../core/book-utils';
 import {coverEl,icSvg} from '../core/icons';
 import {db,save} from '../core/state';
-import {askConfirm,closeModals,confetti,esc,toast,uid} from '../core/utils';
+import {askConfirm,closeModals,confetti,esc,inputEl,toast,uid} from '../core/utils';
 import {render} from '../main';
 import {syncFeedForBook} from './feed';
 import {gemKey,gemVision} from './isbn-scan';
@@ -149,8 +149,8 @@ export function openTandemForm(id){
   editId=id;
   const g=id?db.tandems.find(x=>x.id===id):null;
   document.getElementById('tandemFormTitle').textContent=g?'Modifier le guide':'Nouveau guide en tandem';
-  document.getElementById('tg_titre').value=g?g.titre:'';
-  document.getElementById('tg_text').value=g?g.steps.map(s=>stepText(g,s)).join('\n'):'';
+  inputEl('tg_titre').value=g?g.titre:'';
+  inputEl('tg_text').value=g?g.steps.map(s=>stepText(g,s)).join('\n'):'';
   document.getElementById('tg_msg').textContent='';
   /* choix des livres déjà faits pour ce guide (nom dans le guide → id du livre de la bibliothèque) */
   formLinks={};
@@ -165,19 +165,19 @@ export let formLinks={},formNames='';
 /* Titre proposé : les titres des livres choisis, reliés par « & » */
 export let formAutoTitle='';
 function autoTitle(){
-  const {names}=parseSteps(document.getElementById('tg_text').value);
+  const {names}=parseSteps(inputEl('tg_text').value);
   return names.map(n=>db.books.find(b=>b.id===formLinks[n])).filter(Boolean).map(b=>b.titre).join(' & ');
 }
 /* Le titre suit les livres choisis tant qu'il est vide ou n'a pas été modifié à la main */
 function syncTitle(){
-  const el=document.getElementById('tg_titre'),auto=autoTitle();
+  const el=inputEl('tg_titre'),auto=autoTitle();
   if(el.value===''||el.value===formAutoTitle)el.value=auto;
   formAutoTitle=auto;
 }
 const norm=s=>(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 /* Un bloc par livre du guide : le livre choisi + une barre de recherche dans la bibliothèque */
 function renderLinks(){
-  const {names}=parseSteps(document.getElementById('tg_text').value);
+  const {names}=parseSteps(inputEl('tg_text').value);
   document.getElementById('tg_links').innerHTML=names.map((nom,k)=>{
     const b=db.books.find(x=>x.id===formLinks[nom]);
     return `<label style="color:${colOf(k)}">Livre de ta bibliothèque pour « ${esc(nom||'—')} »</label>
@@ -194,7 +194,7 @@ export function tandemSearch(k,q){
   el.innerHTML=res.length?res.map(b=>`<div class="mile" style="cursor:pointer;gap:10px;padding:8px 10px" onclick="setTandemLink(${k},'${b.id}')">${coverEl(b.couverture,'sm')}<span class="name">${esc(b.titre)}${b.auteur?' <small style="color:var(--txt2)">— '+esc(b.auteur)+'</small>':''}</span></div>`).join(''):'<div class="isbnmsg">Aucun livre trouvé dans ta bibliothèque.</div>';
 }
 export function tandemLinksRefresh(){
-  const {names}=parseSteps(document.getElementById('tg_text').value);
+  const {names}=parseSteps(inputEl('tg_text').value);
   if(names.join('|')===formNames)return;
   formNames=names.join('|');
   names.forEach(n=>{if(formLinks[n]===undefined){const b=bookFor(n);formLinks[n]=b?b.id:'';}});
@@ -202,14 +202,14 @@ export function tandemLinksRefresh(){
   syncTitle();
 }
 export function setTandemLink(k,id){
-  const nom=parseSteps(document.getElementById('tg_text').value).names[k];
+  const nom=parseSteps(inputEl('tg_text').value).names[k];
   if(nom!==undefined)formLinks[nom]=id;
   renderLinks();
   syncTitle();
 }
 export function saveTandem(){
-  const titre=document.getElementById('tg_titre').value.trim();
-  const {names,steps}=parseSteps(document.getElementById('tg_text').value);
+  const titre=inputEl('tg_titre').value.trim();
+  const {names,steps}=parseSteps(inputEl('tg_text').value);
   if(!steps.length){toast('Ajoute au moins une étape 🙂');return;}
   const old=editId?db.tandems.find(x=>x.id===editId):null;
   const g={id:old?old.id:uid(),titre:titre||autoTitle()||names.filter(Boolean).join(' & ')||'Tandem',names,steps,links:names.map(n=>formLinks[n]||''),pos:Math.min(old?old.pos:0,steps.length)};
@@ -252,7 +252,7 @@ export function onTandemPicked(inp){
     try{
       const parts=await Promise.all([...Array(COLS).keys()].map(col));
       const txt=parts.map(p=>p.replace(/```/g,'').trim()).filter(p=>p&&p!=='VIDE').join('\n');
-      const ta=document.getElementById('tg_text');
+      const ta=inputEl('tg_text');
       ta.value=(ta.value.trim()?ta.value.trim()+'\n':'')+txt;
       const {steps}=parseSteps(ta.value);
       tandemLinksRefresh();
@@ -298,7 +298,7 @@ export function openTandemQuick(id){
       <input id="tq_f${k}" type="number" inputmode="numeric" min="0" max="${u?b.pages:100}" value="${tqVal(b,b.progression||0)||''}" placeholder="0">
       <div class="isbnmsg">${u?'sur '+b.pages+' pages':(b.pages?'':'⚠️ sans nombre de pages, rien n\'ira au journal')}</div>`;
   }).join('');
-  document.getElementById('tq_date').value=localToday();
+  inputEl('tq_date').value=localToday();
   tqRefresh(false);
   document.getElementById('tandemQuickModal').classList.add('open');
   const box=document.getElementById('tq_list'),row=document.getElementById('tq_cur');
@@ -315,7 +315,7 @@ function tqRefresh(fill){
     <span>${i<quickPos?'☑':'☐'}</span><span class="name" style="color:${colOf(s.k)};${i<quickPos?'text-decoration:line-through':''}">${esc(stepText(g,s))}</span></div>`).join('');
   box.scrollTop=top;
   if(fill)linked(g).forEach((b,k)=>{
-    const f=document.getElementById('tq_f'+k);
+    const f=inputEl('tq_f'+k);
     if(b&&f)f.value=tqVal(b,bookPct(g,k,quickPos))||'';
   });
 }
@@ -326,10 +326,10 @@ export function tandemQuickTick(i){
 }
 export function saveTandemQuick(){
   const g=db.tandems.find(x=>x.id===quickGid);if(!g)return;
-  const date=document.getElementById('tq_date').value||localToday();
+  const date=inputEl('tq_date').value||localToday();
   g.pos=quickPos;
   linked(g).forEach((b,k)=>{
-    const f=document.getElementById('tq_f'+k);if(!b||!f)return;
+    const f=inputEl('tq_f'+k);if(!b||!f)return;
     const v=Math.max(0,+f.value||0);
     if(tqUnit(b))setBookProgress(b,v/b.pages*100,v,date,true);else setBookProgress(b,v,null,date,true);
   });

@@ -3,7 +3,7 @@ import {isUpcoming,spineColor,spineW} from '../core/book-utils';
 import {t} from '../core/i18n';
 import {coverEl,icSvg} from '../core/icons';
 import {db,save} from '../core/state';
-import {askConfirm,askText,closeModals,esc,makeSortable,toast,uid} from '../core/utils';
+import {askConfirm,askText,closeModals,esc,inputEl,makeSortable,toast,uid} from '../core/utils';
 import {render} from '../main';
 import {openInfo} from './book-info';
 import {bookMatch,fillFilterSelects,pickerMatch} from './library';
@@ -24,7 +24,7 @@ export function pileEl(b){
   if(b.spine)return `<div class="pilebook"><img src="${esc(b.spine)}" loading="lazy"></div>`;
   return `<div class="pilefake" style="background:${spineColor(b.id)}">${esc(b.titre)}</div>`;
 }
-export function shelfVisual(s,preview){
+export function shelfVisual(s,preview?){
   const groups=[];let pile=null;
   shelfEffItems(s).forEach(it=>{
     if(it.divider){pile=null;groups.push({divider:true,w:26,row:it.row||null});return;}
@@ -115,7 +115,7 @@ export function shelfEffItems(s){
 export function shelfSourceLabel(s){
   return (s.source||[]).map(x=>x.type==='saga'?x.id:'À paraître').join(' + ');
 }
-export let sfcSel=new Set();
+export let sfcSel=new Set<string>();
 export function openShelfFromCols(){
   if(!sagaNames().length&&!upcomingBooks().length){toast('Renseigne des sagas, ou ajoute une date de parution à un livre 🗂');return;}
   sfcSel=new Set();
@@ -157,12 +157,12 @@ export function openShelfEdit(id){
   const s=db.shelves.find(x=>x.id===id);if(!s)return;
   shelfId=id;
   const linked=!!(s.source&&s.source.length);
-  document.getElementById('s_nom').value=s.nom;
-  document.getElementById('s_rows').value=s.rows||1;
+  inputEl('s_nom').value=s.nom;
+  inputEl('s_rows').value=s.rows||1;
   shelfSourcesW=linked?s.source.map(x=>({...x})):[];
   shelfItemsW=shelfEffItems(s).map(x=>({...x}));
-  document.getElementById('shelfSearch').value='';
-  ['shelfAddStatus','shelfAddGenre','shelfAddSaga'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  inputEl('shelfSearch').value='';
+  ['shelfAddStatus','shelfAddGenre','shelfAddSaga'].forEach(id=>{const el=inputEl(id);if(el)el.value='';});
   document.getElementById('shelfLinkMsg').innerHTML=linked
     ?icSvg('lock')+' Liée à des sagas — les livres se mettent à jour automatiquement (mode et étage restent réglables)':'';
   document.getElementById('shelfUnlinkBtn').classList.toggle('hidden',!linked);
@@ -258,7 +258,7 @@ export function layoutShelfRows(groups,nRows,cap){
   });
   return rows;
 }
-export function renderShelfEditViz(dragBookId){
+export function renderShelfEditViz(dragBookId?){
   const wrap=document.getElementById('shelfEditViz');
   if(!wrap)return;
   const s=db.shelves.find(x=>x.id===shelfId);
@@ -268,7 +268,7 @@ export function renderShelfEditViz(dragBookId){
     wrap.innerHTML='<div class="shelfviz"><div class="shelfinner"><div class="shelfrow"><div style="color:var(--txt2);font-size:.85rem;align-self:center;padding:0 10px">Aucun livre pour l\'instant — ajoute-en un ci-dessous.</div></div><div class="board"></div></div></div>';
     return;
   }
-  const nRows=Math.max(1,Math.min(8,+document.getElementById('s_rows').value||1));
+  const nRows=Math.max(1,Math.min(8,+inputEl('s_rows').value||1));
   const cap=Math.max(240,(wrap.clientWidth||window.innerWidth-32)-44);
   const rows=layoutShelfRows(groups,nRows,cap);
   const delBadge=i=>linked?'':`<button class="slotDel" onclick="event.stopPropagation();shelfRemove(${i})">✕</button>`;
@@ -322,9 +322,9 @@ export function shelfRemove(i){shelfItemsW.splice(i,1);renderShelfEditViz();rend
   }
   function removeGhost(){if(ghostEl){ghostEl.remove();ghostEl=null;}}
   document.addEventListener('pointerdown',e=>{
-    const w=wrap();if(!w||!w.contains(e.target))return;
-    const slot=e.target.closest('.shelfSlot');
-    if(!slot||e.target.closest('.slotDel'))return;
+    const w=wrap(),target=e.target as Element;if(!w||!w.contains(target))return;
+    const slot=target.closest<HTMLElement>('.shelfSlot');
+    if(!slot||target.closest('.slotDel'))return;
     const i=+slot.dataset.i;
     dragging={bookId:shelfItemsW[i].bookId,startX:e.clientX,startY:e.clientY,el:slot,dropRow:null};
     movedFar=false;
@@ -342,11 +342,11 @@ export function shelfRemove(i){shelfItemsW.splice(i,1);renderShelfEditViz();rend
     e.preventDefault();
     moveGhost(e.clientX,e.clientY);
     const overEl=document.elementFromPoint(e.clientX,e.clientY);
-    const overSlot=overEl&&overEl.closest('.shelfSlot');
+    const overSlot=overEl&&overEl.closest<HTMLElement>('.shelfSlot');
     if(overSlot){
       const r=overSlot.getBoundingClientRect();
       const before=e.clientX<r.left+r.width/2;
-      const rowEl=overSlot.closest('.shelfrow');
+      const rowEl=overSlot.closest<HTMLElement>('.shelfrow');
       dragging.dropRow=rowEl?+rowEl.dataset.row:null;
       const targetIdx=+overSlot.dataset.i;
       const key=targetIdx+':'+(before?'b':'a');
@@ -364,7 +364,7 @@ export function shelfRemove(i){shelfItemsW.splice(i,1);renderShelfEditViz();rend
         }
       }
     }else{
-      const rowEl=overEl&&overEl.closest&&overEl.closest('.shelfrow');
+      const rowEl=overEl&&overEl.closest<HTMLElement>('.shelfrow');
       dragging.dropRow=rowEl?+rowEl.dataset.row:null;
       lastKey=null;
     }
@@ -395,7 +395,7 @@ export function finalizeShelfDrag(bookId,dropRow){
      actuel — l'ordre visuel affiché pendant le glisser devient alors permanent. */
   if(targetRow){
     const wrap=document.getElementById('shelfEditViz');
-    const nRows=Math.max(1,Math.min(8,+document.getElementById('s_rows').value||1));
+    const nRows=Math.max(1,Math.min(8,+inputEl('s_rows').value||1));
     const cap=Math.max(240,((wrap&&wrap.clientWidth)||window.innerWidth-32)-44);
     const rows=layoutShelfRows(shelfEditGroups(),nRows,cap);
     const rowOfIndex=new Map();
@@ -409,7 +409,7 @@ export function finalizeShelfDrag(bookId,dropRow){
 }
 export function renderShelfAdd(){
   fillFilterSelects('shelfAddStatus','shelfAddGenre','shelfAddSaga');
-  const q=document.getElementById('shelfSearch').value.toLowerCase().trim();
+  const q=inputEl('shelfSearch').value.toLowerCase().trim();
   const used=new Set(shelfItemsW.map(x=>x.bookId));
   const list=db.books.filter(b=>!used.has(b.id)&&(!q||bookMatch(b,q))&&pickerMatch(b,'shelfAddStatus','shelfAddGenre','shelfAddSaga')).slice(0,12);
   document.getElementById('shelfAddEl').innerHTML=list.map(b=>
@@ -420,9 +420,9 @@ export function renderShelfAdd(){
 export function shelfAddBook(id){shelfItemsW.push({bookId:id,mode:'spine'});renderShelfEditViz();renderShelfAdd();}
 export function saveShelf(){
   const s=db.shelves.find(x=>x.id===shelfId);if(!s)return;
-  const nom=document.getElementById('s_nom').value.trim();
+  const nom=inputEl('s_nom').value.trim();
   if(nom)s.nom=nom;
-  s.rows=Math.max(1,Math.min(8,+document.getElementById('s_rows').value||1));
+  s.rows=Math.max(1,Math.min(8,+inputEl('s_rows').value||1));
   if(s.source&&s.source.length){
     s.source=shelfSourcesW;
     s.overrides={};

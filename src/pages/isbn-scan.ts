@@ -2,16 +2,20 @@
 import {localDay,localToday} from '../core/book-utils';
 import {t} from '../core/i18n';
 import {coverEl} from '../core/icons';
-import {esc,toast} from '../core/utils';
+import {esc,inputEl,toast} from '../core/utils';
 import {NV_LANG} from './backup';
 import {formSeq,renderSmut,renderStars,renderSubRatings,segSet,setFormNotes,toggleStatutFields,updateParutionMsg} from './book-form';
 
+/* Lecteur de codes-barres du navigateur (absent des types DOM), et ZXing chargé depuis le CDN */
+declare const BarcodeDetector:new(o:{formats:string[]})=>{detect(v:HTMLVideoElement):Promise<{rawValue:string}[]>};
+declare const ZXing:{BrowserMultiFormatReader:new()=>{reset():void;
+  decodeFromVideoDevice(id:string|null,v:HTMLVideoElement,cb:(r:{getText():string}|null)=>void):void}};
 export const isbnClean=s=>(s||'').replace(/[^0-9Xx]/g,'');
-export function isbnMsg(txt,cls){const m=document.getElementById('isbnMsg');m.textContent=txt;m.className='isbnmsg '+(cls||'');}
+export function isbnMsg(txt,cls?){const m=document.getElementById('isbnMsg');m.textContent=txt;m.className='isbnmsg '+(cls||'');}
 /* Analyse d'une fiche de lecture photographiée (IA Gemini) */
 export const GKEY='mabibli_gemini';
 export let gemKey=localStorage.getItem(GKEY)||'';
-export function ficheMsgSet(t,cls){const m=document.getElementById('ficheMsg');m.textContent=t;m.className='isbnmsg '+(cls||'');}
+export function ficheMsgSet(t,cls?){const m=document.getElementById('ficheMsg');m.textContent=t;m.className='isbnmsg '+(cls||'');}
 export function pickFiche(){
   if(!gemKey){ficheMsgSet('Ajoute d\'abord ta clé Gemini gratuite dans ⚙️ Réglages','err');return;}
   document.getElementById('fichePick').click();
@@ -45,7 +49,7 @@ export async function gemMoreModels(){
   return more;
 }
 /* `fast` : réflexion réduite, délai maximum et 2e modèle en doublon si le 1er tarde */
-export async function gemVision(prompt,b64,json,fast,onTry,{models=GEM_BASE}={}){
+export async function gemVision(prompt,b64,json,fast,onTry?,{models=GEM_BASE}={}){
   let lastErr='';
   const ctls=[];
   async function tryModel(model){
@@ -54,7 +58,7 @@ export async function gemVision(prompt,b64,json,fast,onTry,{models=GEM_BASE}={})
     const ctl=fast?new AbortController():null,timer=ctl&&setTimeout(()=>ctl.abort(),30000);
     if(ctl)ctls.push(ctl);
     try{
-      const cfg={temperature:0};
+      const cfg:{temperature:number,response_mime_type?:string,thinkingConfig?:object}={temperature:0};
       if(json)cfg.response_mime_type='application/json';
       const think=fast&&gemThinking(model);
       if(think)cfg.thinkingConfig=think;
@@ -165,7 +169,7 @@ export function onFichePicked(inp){
   img.src=URL.createObjectURL(f);
 }
 export function applyFiche(v){
-  const set=(id,val)=>{if(val)document.getElementById(id).value=val;};
+  const set=(id,val)=>{if(val)inputEl(id).value=val;};
   set('f_titre',v.titre);set('f_auteur',v.auteur);set('f_genre',v.genre);set('f_langue',v.langue);
   set('f_fmc',v.fmc);set('f_mmc',v.mmc);set('f_tropes',v.tropes);
   set('f_resume',v.resume);set('f_finNote',v.finNote);set('f_avis',v.commentaires);
@@ -173,9 +177,9 @@ export function applyFiche(v){
   segSet('segStatut','done');
   const fin=ficheDate(v.dateFin);
   if(fin){
-    document.getElementById('f_dateFin').value=fin;
-    document.getElementById('f_noDate').checked=false;
-    document.getElementById('f_dateFin').disabled=false;
+    inputEl('f_dateFin').value=fin;
+    inputEl('f_noDate').checked=false;
+    inputEl('f_dateFin').disabled=false;
   }
   const n=starCount;
   setFormNotes(n(v.note),{ecriture:n(v.ecriture),histoire:n(v.histoire),personnages:n(v.personnages),
@@ -187,9 +191,9 @@ export function applyFiche(v){
 
 /* Recherche en ligne par titre/auteur */
 export let searchRes=[];
-export function searchMsg(t,cls){const m=document.getElementById('searchMsg');m.textContent=t;m.className='isbnmsg '+(cls||'');}
+export function searchMsg(t,cls?){const m=document.getElementById('searchMsg');m.textContent=t;m.className='isbnmsg '+(cls||'');}
 export async function searchOnline(){
-  const q=document.getElementById('f_search').value.trim();
+  const q=inputEl('f_search').value.trim();
   if(q.length<3){searchMsg('Entre au moins 3 caractères','err');return;}
   searchMsg('Recherche en cours…');searchRes=[];
   document.getElementById('searchResults').innerHTML='';
@@ -236,15 +240,15 @@ export async function searchOnline(){
 }
 export function applySearch(i){
   const v=searchRes[i];if(!v)return;
-  document.getElementById('f_titre').value=v.titre;
-  if(v.auteur)document.getElementById('f_auteur').value=v.auteur;
-  if(v.pages)document.getElementById('f_pages').value=v.pages;
-  if(v.langue)document.getElementById('f_langue').value=v.langue;
-  if(v.genre&&!document.getElementById('f_genre').value)document.getElementById('f_genre').value=v.genre;
-  if(v.isbn)document.getElementById('f_isbn').value=v.isbn;
-  if(v.couverture)document.getElementById('f_couverture').value=v.couverture;
-  if(v.desc)document.getElementById('f_synopsis').value=v.desc;
-  if(v.parution)document.getElementById('f_dateParution').value=v.parution;
+  inputEl('f_titre').value=v.titre;
+  if(v.auteur)inputEl('f_auteur').value=v.auteur;
+  if(v.pages)inputEl('f_pages').value=v.pages;
+  if(v.langue)inputEl('f_langue').value=v.langue;
+  if(v.genre&&!inputEl('f_genre').value)inputEl('f_genre').value=v.genre;
+  if(v.isbn)inputEl('f_isbn').value=v.isbn;
+  if(v.couverture)inputEl('f_couverture').value=v.couverture;
+  if(v.desc)inputEl('f_synopsis').value=v.desc;
+  if(v.parution)inputEl('f_dateParution').value=v.parution;
   updateParutionMsg();
   document.getElementById('searchResults').innerHTML='';
   searchMsg('✅ Infos remplies — vérifie et complète si besoin','ok');
@@ -257,7 +261,7 @@ export function normDate(s){
   if(/^\d{4}-\d{2}$/.test(s))return s+'-01';
   if(/^\d{4}$/.test(s))return s+'-01-01';
   const d=new Date(s);
-  if(!isNaN(d)&&d.getFullYear()>1000&&d.getFullYear()<3000)return localDay(d);
+  if(!isNaN(+d)&&d.getFullYear()>1000&&d.getFullYear()<3000)return localDay(d);
   return'';
 }
 export function isbn13to10(i){
@@ -274,7 +278,7 @@ export function isbn10to13(i){
   return core+((10-s%10)%10);
 }
 export async function lookupISBN(){
-  const isbn=isbnClean(document.getElementById('f_isbn').value);
+  const isbn=isbnClean(inputEl('f_isbn').value);
   if(isbn.length!==10&&isbn.length!==13){isbnMsg('ISBN invalide (10 ou 13 chiffres)','err');return;}
   isbnMsg('Recherche en cours…');
   const candidates=[isbn];
@@ -290,14 +294,14 @@ export async function lookupISBN(){
       if(info)break;
     }
     if(!info){isbnMsg('Introuvable pour l\'ISBN '+isbn+' 😕 — vérifie le numéro ou remplis à la main','err');return;}
-    if(info.titre)document.getElementById('f_titre').value=info.titre;
-    if(info.auteur)document.getElementById('f_auteur').value=info.auteur;
-    if(info.pages)document.getElementById('f_pages').value=info.pages;
-    if(info.langue)document.getElementById('f_langue').value=info.langue;
-    if(info.genre&&!document.getElementById('f_genre').value)document.getElementById('f_genre').value=info.genre;
-    document.getElementById('f_couverture').value=info.couverture||('https://covers.openlibrary.org/b/isbn/'+isbn+'-M.jpg?default=false');
-    if(info.desc)document.getElementById('f_synopsis').value=info.desc;
-    if(info.parution)document.getElementById('f_dateParution').value=info.parution;
+    if(info.titre)inputEl('f_titre').value=info.titre;
+    if(info.auteur)inputEl('f_auteur').value=info.auteur;
+    if(info.pages)inputEl('f_pages').value=info.pages;
+    if(info.langue)inputEl('f_langue').value=info.langue;
+    if(info.genre&&!inputEl('f_genre').value)inputEl('f_genre').value=info.genre;
+    inputEl('f_couverture').value=info.couverture||('https://covers.openlibrary.org/b/isbn/'+isbn+'-M.jpg?default=false');
+    if(info.desc)inputEl('f_synopsis').value=info.desc;
+    if(info.parution)inputEl('f_dateParution').value=info.parution;
     updateParutionMsg();
     isbnMsg('✅ Infos trouvées — vérifie et complète si besoin','ok');
   }catch(e){isbnMsg('Erreur réseau — vérifie ta connexion','err');}
@@ -336,24 +340,24 @@ export async function fetchOpenLibSearch(isbn){
 /* Scanner : BarcodeDetector natif si dispo, sinon ZXing chargé à la demande */
 export let scanStream=null,zxingReader=null,scanning=false;
 export function loadZXing(){
-  return new Promise((res,rej)=>{
+  return new Promise<void>((res,rej)=>{
     if(window.ZXing)return res();
     const s=document.createElement('script');
     s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
-    s.onload=res;s.onerror=rej;document.head.appendChild(s);
+    s.onload=()=>res();s.onerror=rej;document.head.appendChild(s);
   });
 }
 export function onScanned(raw){
   const code=isbnClean(raw);
   if(!(/^97[89]\d{10}$/.test(code)||code.length===10))return false;
-  document.getElementById('f_isbn').value=code;
+  inputEl('f_isbn').value=code;
   if(navigator.vibrate)navigator.vibrate(80);
   closeScanner();lookupISBN();
   return true;
 }
 export async function openScanner(){
   document.getElementById('scanModal').classList.add('open');
-  const video=document.getElementById('scanVideo'),msg=document.getElementById('scanMsg');
+  const video=document.getElementById('scanVideo') as HTMLVideoElement,msg=document.getElementById('scanMsg');
   msg.textContent='Vise le code-barres au dos du livre…';
   scanning=true;
   try{
@@ -390,7 +394,7 @@ export function closeScanner(){
   document.getElementById('scanModal').classList.remove('open');
   if(zxingReader){try{zxingReader.reset();}catch(e){}zxingReader=null;}
   if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null;}
-  document.getElementById('scanVideo').srcObject=null;
+  (document.getElementById('scanVideo') as HTMLVideoElement).srcObject=null;
 }
 
 /* ---------- Défi pile ---------- */

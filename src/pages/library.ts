@@ -2,7 +2,7 @@
 import {FMT,FMT_IC,STATUT,fmt,fmtDateFr,isUpcoming} from '../core/book-utils';
 import {coverEl,icSvg} from '../core/icons';
 import {db,save} from '../core/state';
-import {esc} from '../core/utils';
+import {esc,inputEl} from '../core/utils';
 import {render} from '../main';
 import {openInfo} from './book-info';
 import {openLibEdit} from './library-shelf-editor';
@@ -29,7 +29,7 @@ export function bookMatch(b,q){
 /* Filtres statut/genre/saga réutilisables : peuple des <select> (par id) et teste un livre */
 export function fillFilterSelects(statusId,genreId,sagaId){
   if(statusId){
-    const sel=document.getElementById(statusId);
+    const sel=inputEl(statusId);
     if(sel){
       const cur=sel.value;
       sel.innerHTML=FILTERS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
@@ -38,10 +38,10 @@ export function fillFilterSelects(statusId,genreId,sagaId){
     }
   }
   if(genreId){
-    const sel=document.getElementById(genreId);
+    const sel=inputEl(genreId);
     if(sel){
       const cur=sel.value;
-      const genres=[...new Set(db.books.map(b=>b.genre).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+      const genres=[...new Set<string>(db.books.map(b=>b.genre).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
       sel.innerHTML='<option value="">Genre : tous</option>'+
         genres.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('');
       if(genres.includes(cur))sel.value=cur;
@@ -49,7 +49,7 @@ export function fillFilterSelects(statusId,genreId,sagaId){
     }
   }
   if(sagaId){
-    const sel=document.getElementById(sagaId);
+    const sel=inputEl(sagaId);
     if(sel){
       const cur=sel.value;
       const sagas=sagaNames();
@@ -63,17 +63,17 @@ export function fillFilterSelects(statusId,genreId,sagaId){
   }
 }
 export function filtersActive(statusId,genreId,sagaId){
-  if(statusId){const el=document.getElementById(statusId);if(el&&el.value&&el.value!=='all')return true;}
-  if(genreId){const el=document.getElementById(genreId);if(el&&el.value)return true;}
-  if(sagaId){const el=document.getElementById(sagaId);if(el&&el.value)return true;}
+  if(statusId){const el=inputEl(statusId);if(el&&el.value&&el.value!=='all')return true;}
+  if(genreId){const el=inputEl(genreId);if(el&&el.value)return true;}
+  if(sagaId){const el=inputEl(sagaId);if(el&&el.value)return true;}
   return false;
 }
 export function pickerMatch(b,statusId,genreId,sagaId){
-  if(statusId){const el=document.getElementById(statusId);if(el&&el.value&&el.value!=='all'){
+  if(statusId){const el=inputEl(statusId);if(el&&el.value&&el.value!=='all'){
     if(!inStatus(b,el.value))return false;
   }}
-  if(genreId){const el=document.getElementById(genreId);if(el&&el.value&&b.genre!==el.value)return false;}
-  if(sagaId){const el=document.getElementById(sagaId);if(el&&el.value){
+  if(genreId){const el=inputEl(genreId);if(el&&el.value&&b.genre!==el.value)return false;}
+  if(sagaId){const el=inputEl(sagaId);if(el&&el.value){
     if(el.value==='__none__'){if(b.saga)return false;}
     else if(b.saga!==el.value)return false;
   }}
@@ -114,10 +114,10 @@ export function renderLib(){
   const mode=db.settings.libView||'list';
   document.getElementById('libListMode').classList.toggle('hidden',mode!=='list');
   document.getElementById('libShelfMode').classList.toggle('hidden',mode!=='shelf');
-  [...document.querySelectorAll('#libViewSeg button')].forEach(b=>b.classList.toggle('on',b.dataset.val===mode));
+  document.querySelectorAll<HTMLElement>('#libViewSeg button').forEach(b=>b.classList.toggle('on',b.dataset.val===mode));
   if(mode==='shelf'){renderLibShelf();return;}
   renderChips();renderGenreFilter();
-  const q=document.getElementById('search').value.toLowerCase().trim();
+  const q=inputEl('search').value.toLowerCase().trim();
   let list=db.books.filter(b=>filter==='all'||inStatus(b,filter));
   list=list.filter(b=>pickerMatch(b,null,'genreFilter','sagaFilter'));
   if(q)list=list.filter(b=>bookMatch(b,q));

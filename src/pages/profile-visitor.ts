@@ -3,7 +3,7 @@ import {fmt,isUpcoming,thickness} from '../core/book-utils';
 import {coverEl,icSvg} from '../core/icons';
 import {cacheExternalCover} from '../core/images';
 import {db,save} from '../core/state';
-import {esc,toast,uid} from '../core/utils';
+import {esc,inputEl,toast,uid} from '../core/utils';
 import {render} from '../main';
 import {MILESTONES} from './defi';
 import {avatarHTML} from './friends';
@@ -164,7 +164,7 @@ export function sectionHTML(d){
   return '';
 }
 export function openProfileVisitor(){
-  const p=db.profile,name=(document.getElementById('pf_nom').value||'').trim()||'Sans nom';
+  const p=db.profile,name=(inputEl('pf_nom').value||'').trim()||'Sans nom';
   const photo=pfPhotoData||p.photo;
   let out=`<div style="text-align:center;margin-bottom:20px">
     <div style="display:flex;justify-content:center;margin-bottom:10px">${avatarHTML(photo,96)}</div>

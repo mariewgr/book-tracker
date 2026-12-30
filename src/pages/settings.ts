@@ -4,7 +4,7 @@ import {applySpr,icSvg} from '../core/icons';
 import {cacheExternalImage,cleanupOldImage,needsCaching,uploadImage} from '../core/images';
 import {db,save} from '../core/state';
 import {sbUser,setSyncStatus,touchProfileSync} from '../core/supabase';
-import {closeModals,esc,makeSortable,toast} from '../core/utils';
+import {closeModals,esc,inputEl,makeSortable,toast} from '../core/utils';
 import {render} from '../main';
 import {segSet,segVal} from './book-form';
 import {syncPublicProfile} from './friends';
@@ -83,7 +83,7 @@ export async function olDesc(isbn,titre,auteur){
   }catch(e){return null;}
 }
 export async function backfillSynopsis(){
-  const btn=document.getElementById('bfBtn');
+  const btn=inputEl('bfBtn');
   const missing=db.books.filter(b=>!b.synopsis);
   if(!missing.length){toast('Tous tes livres ont déjà un résumé ✅');return;}
   btn.disabled=true;gbFail=0;
@@ -119,22 +119,22 @@ export async function cacheAllCoversQuiet(){
 }
 export function openSettings(){
   segSet('segLang',db.settings.lang||'fr');
-  document.getElementById('s_taille').value=db.settings.taille||'';
-  document.getElementById('s_objectif').value=db.settings.objectif||'';
+  inputEl('s_taille').value=db.settings.taille||'';
+  inputEl('s_objectif').value=db.settings.objectif||'';
   segSet('segTheme',db.settings.theme||'sombre');
   segSet('segBois',db.settings.bois||'sombre');
-  document.getElementById('g_key').value=gemKey||'';
+  inputEl('g_key').value=gemKey||'';
   document.getElementById('accountEmail').textContent=(sbUser&&sbUser.email)||'';
   setSyncStatus(sbUser?'✅ Sync temps réel active':'Non connectée');
   document.getElementById('settingsModal').classList.add('open');
 }
 export function saveSettings(){
   db.settings.lang=segVal('segLang');
-  db.settings.taille=+document.getElementById('s_taille').value||165;
-  db.settings.objectif=+document.getElementById('s_objectif').value||0;
+  db.settings.taille=+inputEl('s_taille').value||165;
+  db.settings.objectif=+inputEl('s_objectif').value||0;
   db.settings.theme=segVal('segTheme');
   db.settings.bois=segVal('segBois');
-  const newGemKey=document.getElementById('g_key').value.trim();
+  const newGemKey=inputEl('g_key').value.trim();
   setGemKey(newGemKey);
   localStorage.setItem(GKEY,newGemKey);
   save();closeModals();render();
@@ -170,7 +170,7 @@ export function pfToggleSection(i){
   renderProfileSections();
 }
 export function openProfile(){
-  document.getElementById('pf_nom').value=db.profile.nom||'';
+  inputEl('pf_nom').value=db.profile.nom||'';
   pfSectionsW=db.profile.sectionOrder.map(key=>({key,on:!!db.profile[profileField(key)]}));
   renderProfileSections();
   pfPhotoData='';
@@ -195,7 +195,7 @@ export function onProfilePhotoPicked(inp){
   img.src=URL.createObjectURL(f);
 }
 export async function saveProfile(){
-  db.profile.nom=document.getElementById('pf_nom').value.trim();
+  db.profile.nom=inputEl('pf_nom').value.trim();
   db.profile.sectionOrder=pfSectionsW.map(s=>s.key);
   pfSectionsW.forEach(s=>{db.profile[profileField(s.key)]=s.on;});
   if(pfPhotoData){

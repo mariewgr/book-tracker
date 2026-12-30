@@ -12,7 +12,7 @@ import {renderStats} from './stats';
 export const DISC_MIN_YEAR=2000;
 const yearOf=s=>parseInt((s||'').slice(0,4))||0;
 /* fetch avec délai maximum : une source lente ne doit pas bloquer l'affichage */
-const fetchT=(url,ms)=>{const c=new AbortController();const t=setTimeout(()=>c.abort(),ms||8000);return fetch(url,{signal:c.signal}).finally(()=>clearTimeout(t));};
+const fetchT=(url,ms?)=>{const c=new AbortController();const t=setTimeout(()=>c.abort(),ms||8000);return fetch(url,{signal:c.signal}).finally(()=>clearTimeout(t));};
 export const discNorm=s=>(s||'').toLowerCase().replace(/[^a-z0-9à-ÿ]/g,'');
 export let discCards=[],discLoading=false,discTried=false,discOpen=false;
 /* Nettoie un nom d'auteur, y compris le format inversé « Nom, Prénom » */
@@ -105,8 +105,8 @@ export async function discLoad(){
   const recent=discRecentRated();
   const liked=recent.filter(b=>b.note>=4);
   const base=liked.length?liked:(recent.length?recent:db.books);
-  const authors=[...new Set(base.map(b=>discAuthor(b.auteur)).filter(Boolean))].slice(0,6);
-  const genres=[...new Set(base.map(b=>b.genre).filter(Boolean))].slice(0,4);
+  const authors=[...new Set<string>(base.map(b=>discAuthor(b.auteur)).filter(Boolean))].slice(0,6);
+  const genres=[...new Set<string>(base.map(b=>b.genre).filter(Boolean))].slice(0,4);
   const queries=[];
   authors.forEach(a=>queries.push({q:'inauthor:"'+a+'"',why:'Parce que tu as aimé '+a,newest:true}));
   genres.forEach(g=>{

@@ -1,7 +1,7 @@
 /* Classement (livres + sagas confondus). */
 import {coverEl,icSvg} from '../core/icons';
 import {db,save} from '../core/state';
-import {esc,makeSortable} from '../core/utils';
+import {esc,inputEl,makeSortable} from '../core/utils';
 import {openInfo} from './book-info';
 import {bookMatch} from './library';
 import {sagaBooks,sagaMatch,sagaNames} from './sagas';
@@ -51,7 +51,7 @@ export function rankAdd(type,id){
   db.ranking.push({type,id});save();renderRank();
 }
 export function renderRankAdd(){
-  const q=(document.getElementById('rankSearch').value||'').toLowerCase().trim();
+  const q=(inputEl('rankSearch').value||'').toLowerCase().trim();
   const inRank=new Set(db.ranking.map(r=>r.type+'|'+r.id));
   const sagas=sagaNames().filter(n=>!inRank.has('saga|'+n)&&(!q||sagaMatch(n,q))).slice(0,6);
   const books=db.books.filter(b=>!inRank.has('book|'+b.id)&&(!q||bookMatch(b,q))).slice(0,8);

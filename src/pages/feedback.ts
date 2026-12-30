@@ -1,7 +1,7 @@
 /* Remarque / signaler un bug (envoi par mail). */
 import {applySpr} from '../core/icons';
 import {uploadImage} from '../core/images';
-import {toast} from '../core/utils';
+import {inputEl,toast} from '../core/utils';
 
 export const FEEDBACK_EMAIL='marie.wagnerwagner@gmail.com';
 export let fbPhotoData='';
@@ -34,9 +34,9 @@ export function renderFeedbackPreview(){
    et son lien est inclus dans le corps du message. Sans connexion/compte, on prévient plutôt
    que d'essayer de glisser un base64 énorme dans une URL mailto (ça casserait le lien). */
 export async function sendFeedback(){
-  const text=document.getElementById('fbText').value.trim();
+  const text=inputEl('fbText').value.trim();
   if(!text&&!fbPhotoData){toast('Écris un message ou ajoute une photo 🙂');return;}
-  const btn=document.getElementById('fbSendBtn');
+  const btn=inputEl('fbSendBtn');
   btn.disabled=true;btn.textContent='⏳ Préparation…';
   let photoNote='';
   if(fbPhotoData){
@@ -51,7 +51,7 @@ export async function sendFeedback(){
   const mailto='mailto:'+FEEDBACK_EMAIL+'?subject='+encodeURIComponent('Ma Bibli — Remarque / bug')+'&body='+encodeURIComponent(body);
   window.location.href=mailto;
   toast('Ton appli mail va s\'ouvrir avec le message prêt 📧');
-  document.getElementById('fbText').value='';
+  inputEl('fbText').value='';
   fbPhotoData='';renderFeedbackPreview();
 }
 

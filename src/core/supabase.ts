@@ -4,7 +4,7 @@ import {copySharedImages} from './images';
 import {bootTab,tab} from './navigation';
 import {db,dbOwner,normalizeDb,resetDb,saveLocal,setDb,setSyncBase,snapshot,syncBase} from './state';
 import {mergeLibraries,sameLibrary} from './sync-merge';
-import {closeModals,toast} from './utils';
+import {closeModals,inputEl,toast} from './utils';
 import {loadLocalData,render} from '../main';
 import {renderAuthMode,showResetScreen} from '../pages/auth';
 import {renderFeed} from '../pages/feed';
@@ -78,17 +78,21 @@ export async function cloudAction(run,failMsg){
 export function setOfflineBadge(on){
   const b=document.getElementById('offlineBadge');if(b)b.classList.toggle('hidden',!on);
 }
-export async function offlineFallback(){
+/* Affiche la bibliothèque enregistrée sur l'appareil pour le compte qui y est connecté.
+   Renvoie false s'il n'y en a pas. */
+async function showLocalLibrary(){
   const uid=storedUid();
   if(uid)await loadFor(uid);
+  if(!db.books.length)return false;
+  document.getElementById('authScreen').classList.add('hidden');
+  document.getElementById('appRoot').classList.remove('hidden');
+  bootTab();
+  return true;
+}
+export async function offlineFallback(){
   setOfflineBadge(true);
-  if(db.books&&db.books.length){
-    document.getElementById('authScreen').classList.add('hidden');
-    document.getElementById('appRoot').classList.remove('hidden');
-    bootTab();
-  }else{
+  if(!await showLocalLibrary())
     document.getElementById('authSub').textContent="Impossible de joindre le serveur (hors ligne ?). Reconnecte-toi au réseau pour te connecter la première fois sur cet appareil.";
-  }
 }
 window.addEventListener('offline',()=>{
   setOfflineBadge(true);
@@ -130,25 +134,28 @@ export async function handleSession(session){
 export async function initAuth(){
   renderAuthMode();
   if(!navigator.onLine){await offlineFallback();return;}
-  let c;
-  try{
-    c=await withTimeout(sbClient(),8000);
-  }catch(e){await offlineFallback();return;}
-  if(!c){
-    document.getElementById('authSub').textContent="Configuration Supabase manquante — vérifie sbCfg dans le code (index.html).";
-    document.getElementById('authSubmitBtn').disabled=true;
-    return;
-  }
-  /* Seule source de vérité pour l'état de connexion : onAuthStateChange (dont l'évènement
-     INITIAL_SESSION, émis une fois au démarrage). Un second appel manuel à getSession() ici
-     entrerait en compétition avec PASSWORD_RECOVERY et pouvait écraser l'écran de nouveau
-     mot de passe avant que l'utilisateur ait fini de le remplir. */
   /* Si l'URL contient un lien de récupération, on ignore les évènements de session "normaux"
      (ex : INITIAL_SESSION avec une session déjà ouverte sur cet appareil) le temps que
      PASSWORD_RECOVERY arrive — sinon un compte déjà connecté ouvrait directement l'app au lieu
      de proposer le nouveau mot de passe. Filet de sécurité : si ça ne arrive jamais (lien expiré/
      déjà utilisé), on abandonne après quelques secondes pour ne pas bloquer la connexion normale. */
   let recoveryPending=/type=recovery/.test(location.hash)||/type=recovery/.test(location.search);
+  /* Sans attendre le serveur : sur un réseau en panne, la vérification de la session peut durer
+     plusieurs secondes. handleSession() reprend la main dès qu'elle aboutit. */
+  if(!recoveryPending)await showLocalLibrary();
+  let c;
+  try{
+    c=await withTimeout(sbClient(),8000);
+  }catch(e){await offlineFallback();return;}
+  if(!c){
+    document.getElementById('authSub').textContent="Configuration Supabase manquante — vérifie sbCfg dans le code (index.html).";
+    inputEl('authSubmitBtn').disabled=true;
+    return;
+  }
+  /* Seule source de vérité pour l'état de connexion : onAuthStateChange (dont l'évènement
+     INITIAL_SESSION, émis une fois au démarrage). Un second appel manuel à getSession() ici
+     entrerait en compétition avec PASSWORD_RECOVERY et pouvait écraser l'écran de nouveau
+     mot de passe avant que l'utilisateur ait fini de le remplir. */
   /* Une fois le lien traité (avec succès ou non), on nettoie l'URL : sinon le marqueur
      "type=recovery" reste dans la barre d'adresse et refait déclencher ce blocage à CHAQUE
      rechargement suivant (tirer-pour-rafraîchir compris) — avec un lien à usage unique déjà
@@ -166,6 +173,9 @@ export async function initAuth(){
   c.auth.onAuthStateChange((event,session)=>{
     if(event==='PASSWORD_RECOVERY'){clearRecoveryMarker();showResetScreen();return;}
     if(recoveryPending)return;
+    /* session enregistrée mais pas renouvelée (réseau en panne alors que l'appareil se croit
+       connecté) : ce n'est pas une déconnexion, qui aurait effacé la session enregistrée */
+    if(!session&&storedUid()){offlineFallback();return;}
     handleSession(session);
   });
   try{

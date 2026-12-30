@@ -3,7 +3,7 @@ import {t} from '../core/i18n';
 import {icSvg} from '../core/icons';
 import {db,save} from '../core/state';
 import {cloudAction,sbClient,sbUser} from '../core/supabase';
-import {askConfirm,esc,toast,uid} from '../core/utils';
+import {askConfirm,esc,inputEl,toast,uid} from '../core/utils';
 import {renderFeed} from './feed';
 import {cleanSections,sectionData,sectionHTML} from './profile-visitor';
 import {profileField} from './settings';
@@ -51,7 +51,7 @@ export function copyFriendCode(){
   if(navigator.clipboard)navigator.clipboard.writeText(code).then(()=>toast('Code copié ✅')).catch(()=>toast('Ton code : '+code));
   else toast('Ton code : '+code);
 }
-export function avatarHTML(photo,size,uid){
+export function avatarHTML(photo,size,uid?){
   const s=size||32,cur=uid?'cursor:pointer;':'',oc=uid?` onclick="openFriendProfile('${uid}')"`:'';
   if(photo)return `<img src="${esc(photo)}" loading="lazy" style="width:${s}px;height:${s}px;object-fit:cover;border-radius:50%;flex:none;${cur}" onerror="this.outerHTML='<div style=&quot;width:${s}px;height:${s}px;border-radius:50%;background:var(--card2);flex:none;${cur}&quot;></div>'"${oc}>`;
   const isz=Math.round(s*.55);
@@ -133,7 +133,7 @@ export async function renderFriends(){
   }
 }
 export async function sendFriendRequest(){
-  const code=document.getElementById('friendCodeInput').value.trim().toUpperCase();
+  const code=inputEl('friendCodeInput').value.trim().toUpperCase();
   const msg=document.getElementById('friendAddMsg');
   msg.className='isbnmsg';msg.textContent='';
   if(code.length!==6){msg.className='isbnmsg err';msg.textContent='Le code fait 6 caractères.';return;}
@@ -151,7 +151,7 @@ export async function sendFriendRequest(){
     }else{
       msg.className='isbnmsg ok';
       msg.textContent='Demande envoyée à '+(found.nom||'ce compte')+' ✅';
-      document.getElementById('friendCodeInput').value='';
+      inputEl('friendCodeInput').value='';
     }
     renderFriends();
   }catch(e){msg.className='isbnmsg err';msg.textContent='Erreur réseau — réessaie.';}

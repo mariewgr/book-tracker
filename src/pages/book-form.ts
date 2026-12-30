@@ -3,7 +3,7 @@ import {fmt,fmtDateFr,localToday} from '../core/book-utils';
 import {cacheExternalImage,cleanupOldImage,formImgs,resetFormImgs} from '../core/images';
 import {tab} from '../core/navigation';
 import {db,save} from '../core/state';
-import {closeModals,confetti,esc,toast,uid} from '../core/utils';
+import {closeModals,confetti,esc,inputEl,toast,uid} from '../core/utils';
 import {render} from '../main';
 import {syncFeedForBook} from './feed';
 import {ficheMsgSet,isbnClean,isbnMsg,searchMsg} from './isbn-scan';
@@ -18,12 +18,12 @@ export let formSeq=0;
 function resetFormMessages(){
   formSeq++;
   ficheMsgSet('');isbnMsg('');searchMsg('');
-  document.getElementById('f_search').value='';
+  inputEl('f_search').value='';
   document.getElementById('searchResults').innerHTML='';
 }
 export function segPick(btn){[...btn.parentNode.children].forEach(b=>b.classList.remove('on'));btn.classList.add('on');}
-export function segVal(id){return document.querySelector('#'+id+' button.on').dataset.val;}
-export function segSet(id,val){[...document.querySelectorAll('#'+id+' button')].forEach(b=>b.classList.toggle('on',b.dataset.val===val));}
+export function segVal(id){return document.querySelector<HTMLElement>('#'+id+' button.on').dataset.val;}
+export function segSet(id,val){document.querySelectorAll<HTMLElement>('#'+id+' button').forEach(b=>b.classList.toggle('on',b.dataset.val===val));}
 export function toggleStatutFields(){
   const s=segVal('segStatut'),f=segVal('segFormat');
   document.getElementById('progWrap').classList.toggle('hidden',s!=='reading'&&s!=='dnf');
@@ -37,8 +37,8 @@ export function toggleStatutFields(){
    plus rapide/précis, surtout sur mobile). */
 export function setProg(sliderId,numId,valId,val){
   val=Math.max(0,Math.min(100,Math.round(+val)||0));
-  document.getElementById(sliderId).value=val;
-  document.getElementById(numId).value=val;
+  inputEl(sliderId).value=val;
+  inputEl(numId).value=val;
   document.getElementById(valId).textContent=val+' %';
 }
 export function renderStars(){
@@ -65,19 +65,19 @@ export function setSmut(i){smutVal=smutVal===i?0:i;renderSmut();}
 /* Date de parution : livre pas encore sorti */
 export function updateParutionMsg(){
   const el=document.getElementById('parutionMsg');if(!el)return;
-  const v=document.getElementById('f_dateParution').value;
+  const v=inputEl('f_dateParution').value;
   if(!v){el.textContent='';return;}
   const today=localToday();
   el.textContent=v>today?'🔜 Pas encore sorti — sortie prévue le '+fmtDateFr(v):'';
 }
 export function sagaSuggest(){
-  const v=document.getElementById('f_saga').value.toLowerCase().trim();
+  const v=inputEl('f_saga').value.toLowerCase().trim();
   const names=sagaNames().filter(n=>n.toLowerCase()!==v&&(!v||n.toLowerCase().includes(v))).slice(0,8);
   document.getElementById('sagaSug').innerHTML=names.map(n=>
     `<div class="chip" onclick="pickSaga(this.dataset.n)" data-n="${esc(n)}">${esc(n)}</div>`).join('');
 }
 export function pickSaga(n){
-  document.getElementById('f_saga').value=n;
+  inputEl('f_saga').value=n;
   document.getElementById('sagaSug').innerHTML='';
 }
 export function fillDatalists(){
@@ -91,17 +91,17 @@ export function fillDatalists(){
 export function openAdd(){
   if(tab==='shelf'){newShelf();return;}
   editId=null;starVal=0;subVals={};smutVal=0;
-  ['f_fmc','f_mmc','f_tropes','f_resume','f_finNote'].forEach(i=>document.getElementById(i).value='');
+  ['f_fmc','f_mmc','f_tropes','f_resume','f_finNote'].forEach(i=>inputEl(i).value='');
   segSet('segRec','');renderSubRatings();renderSmut();
   document.getElementById('bookModalTitle').textContent='Ajouter un livre';
-  ['f_titre','f_auteur','f_genre','f_pages','f_avis','f_isbn','f_couverture','f_spine','f_saga','f_tome','f_synopsis','f_dateParution'].forEach(i=>document.getElementById(i).value='');
+  ['f_titre','f_auteur','f_genre','f_pages','f_avis','f_isbn','f_couverture','f_spine','f_saga','f_tome','f_synopsis','f_dateParution'].forEach(i=>inputEl(i).value='');
   resetFormMessages();updateParutionMsg();
-  document.getElementById('f_langue').value='Français';
-  document.getElementById('f_dateFin').value=localToday();
-  document.getElementById('f_noDate').checked=false;
-  document.getElementById('f_dateFin').disabled=false;
-  document.getElementById('f_prog').value=0;document.getElementById('f_progNum').value='';document.getElementById('progVal').textContent='0 %';
-  document.getElementById('f_page').value='';
+  inputEl('f_langue').value='Français';
+  inputEl('f_dateFin').value=localToday();
+  inputEl('f_noDate').checked=false;
+  inputEl('f_dateFin').disabled=false;
+  inputEl('f_prog').value='0';inputEl('f_progNum').value='';document.getElementById('progVal').textContent='0 %';
+  inputEl('f_page').value='';
   segSet('segFic','fiction');segSet('segStatut','tbr');segSet('segFormat','papier');
   document.getElementById('delBookBtn').classList.add('hidden');
   resetFormImgs();
@@ -113,36 +113,36 @@ export function openEdit(id){
   const b=db.books.find(x=>x.id===id);if(!b)return;
   editId=id;starVal=b.note||0;
   subVals={...(b.sousNotes||{})};smutVal=b.smut||0;
-  document.getElementById('f_fmc').value=b.fmc||'';
-  document.getElementById('f_mmc').value=b.mmc||'';
-  document.getElementById('f_tropes').value=b.tropes||'';
-  document.getElementById('f_resume').value=b.resume||'';
-  document.getElementById('f_finNote').value=b.finNote||'';
+  inputEl('f_fmc').value=b.fmc||'';
+  inputEl('f_mmc').value=b.mmc||'';
+  inputEl('f_tropes').value=b.tropes||'';
+  inputEl('f_resume').value=b.resume||'';
+  inputEl('f_finNote').value=b.finNote||'';
   segSet('segRec',b.recommande===true?'oui':(b.recommande===false?'non':''));
   renderSubRatings();renderSmut();
   document.getElementById('bookModalTitle').textContent='Modifier le livre';
-  document.getElementById('f_titre').value=b.titre;
-  document.getElementById('f_isbn').value=b.isbn||'';resetFormMessages();
-  document.getElementById('f_couverture').value=b.couverture||'';
-  document.getElementById('f_spine').value=b.spine||'';
-  document.getElementById('f_auteur').value=b.auteur||'';
-  document.getElementById('f_genre').value=b.genre||'';
-  document.getElementById('f_langue').value=b.langue||'';
-  document.getElementById('f_saga').value=b.saga||'';
-  document.getElementById('f_tome').value=b.tome||'';
-  document.getElementById('f_synopsis').value=b.synopsis||'';
-  document.getElementById('f_pages').value=b.pages||'';
-  document.getElementById('f_dateParution').value=b.dateParution||'';updateParutionMsg();
-  document.getElementById('f_avis').value=b.avis||'';
+  inputEl('f_titre').value=b.titre;
+  inputEl('f_isbn').value=b.isbn||'';resetFormMessages();
+  inputEl('f_couverture').value=b.couverture||'';
+  inputEl('f_spine').value=b.spine||'';
+  inputEl('f_auteur').value=b.auteur||'';
+  inputEl('f_genre').value=b.genre||'';
+  inputEl('f_langue').value=b.langue||'';
+  inputEl('f_saga').value=b.saga||'';
+  inputEl('f_tome').value=b.tome||'';
+  inputEl('f_synopsis').value=b.synopsis||'';
+  inputEl('f_pages').value=b.pages||'';
+  inputEl('f_dateParution').value=b.dateParution||'';updateParutionMsg();
+  inputEl('f_avis').value=b.avis||'';
   /* un livre repris peut encore porter la date de fin de la lecture précédente */
-  document.getElementById('f_dateFin').value=((b.statut==='done'||b.statut==='dnf')&&b.dateFin)||localToday();
+  inputEl('f_dateFin').value=((b.statut==='done'||b.statut==='dnf')&&b.dateFin)||localToday();
   const noD=(b.statut==='done'||b.statut==='dnf')&&!b.dateFin;
-  document.getElementById('f_noDate').checked=noD;
-  document.getElementById('f_dateFin').disabled=noD;
-  document.getElementById('f_prog').value=b.progression||0;
-  document.getElementById('f_progNum').value=b.progression||'';
+  inputEl('f_noDate').checked=noD;
+  inputEl('f_dateFin').disabled=noD;
+  inputEl('f_prog').value=b.progression||0;
+  inputEl('f_progNum').value=b.progression||'';
   document.getElementById('progVal').textContent=(b.progression||0)+' %';
-  document.getElementById('f_page').value=b.pageActuelle||'';
+  inputEl('f_page').value=b.pageActuelle||'';
   segSet('segFic',b.fiction===false?'nonfiction':'fiction');
   segSet('segStatut',b.statut);segSet('segFormat',fmt(b));
   document.getElementById('delBookBtn').classList.remove('hidden');
@@ -152,48 +152,48 @@ export function openEdit(id){
   document.getElementById('bookModal').classList.add('open');
 }
 export function saveBook(){
-  const titre=document.getElementById('f_titre').value.trim();
+  const titre=inputEl('f_titre').value.trim();
   if(!titre){toast('Le titre est obligatoire 🙂');return;}
   const statut=segVal('segStatut'),format=segVal('segFormat');
-  const pages=+document.getElementById('f_pages').value||0;
+  const pages=+inputEl('f_pages').value||0;
   let progression=statut==='done'?100:0,pageActuelle=0;
   if(statut==='reading'||statut==='dnf'){
     if(format==='papier'){
-      pageActuelle=Math.max(0,+document.getElementById('f_page').value||0);
+      pageActuelle=Math.max(0,+inputEl('f_page').value||0);
       if(pages)pageActuelle=Math.min(pageActuelle,pages);
       progression=pages?Math.round(pageActuelle/pages*100):0;
-    }else progression=+document.getElementById('f_prog').value;
+    }else progression=+inputEl('f_prog').value;
   }
   const prev=editId?db.books.find(x=>x.id===editId):null;
   const b={
     id:editId||uid(),titre,
-    saga:document.getElementById('f_saga').value.trim(),
-    tome:+document.getElementById('f_tome').value||0,
-    synopsis:document.getElementById('f_synopsis').value.trim(),
+    saga:inputEl('f_saga').value.trim(),
+    tome:+inputEl('f_tome').value||0,
+    synopsis:inputEl('f_synopsis').value.trim(),
     citations:(prev&&prev.citations)||[],
     relectures:(prev&&prev.relectures)||0,
-    isbn:isbnClean(document.getElementById('f_isbn').value),
-    couverture:formImgs.couverture||document.getElementById('f_couverture').value.trim(),
-    spine:formImgs.spine||document.getElementById('f_spine').value.trim(),
-    auteur:document.getElementById('f_auteur').value.trim(),
-    genre:document.getElementById('f_genre').value.trim(),
-    langue:document.getElementById('f_langue').value.trim(),
-    dateParution:document.getElementById('f_dateParution').value||'',
+    isbn:isbnClean(inputEl('f_isbn').value),
+    couverture:formImgs.couverture||inputEl('f_couverture').value.trim(),
+    spine:formImgs.spine||inputEl('f_spine').value.trim(),
+    auteur:inputEl('f_auteur').value.trim(),
+    genre:inputEl('f_genre').value.trim(),
+    langue:inputEl('f_langue').value.trim(),
+    dateParution:inputEl('f_dateParution').value||'',
     pages,
     fiction:segVal('segFic')==='fiction',
     format,statut,progression,pageActuelle,
     /* champs masqués hors « Terminé »/« DNF » : un livre repris garde sa note et son avis */
     note:(statut==='done'||statut==='dnf')?starVal:((prev&&prev.note)||0),
-    avis:(statut==='done'||statut==='dnf')?document.getElementById('f_avis').value.trim():((prev&&prev.avis)||''),
-    fmc:document.getElementById('f_fmc').value.trim(),
-    mmc:document.getElementById('f_mmc').value.trim(),
-    tropes:document.getElementById('f_tropes').value.trim(),
-    resume:document.getElementById('f_resume').value.trim(),
-    finNote:document.getElementById('f_finNote').value.trim(),
+    avis:(statut==='done'||statut==='dnf')?inputEl('f_avis').value.trim():((prev&&prev.avis)||''),
+    fmc:inputEl('f_fmc').value.trim(),
+    mmc:inputEl('f_mmc').value.trim(),
+    tropes:inputEl('f_tropes').value.trim(),
+    resume:inputEl('f_resume').value.trim(),
+    finNote:inputEl('f_finNote').value.trim(),
     sousNotes:{...subVals},
     smut:smutVal,
     recommande:segVal('segRec')==='oui'?true:(segVal('segRec')==='non'?false:null),
-    dateFin:((statut==='done'||statut==='dnf')&&!document.getElementById('f_noDate').checked)?document.getElementById('f_dateFin').value:'',
+    dateFin:((statut==='done'||statut==='dnf')&&!inputEl('f_noDate').checked)?inputEl('f_dateFin').value:'',
     dateAjout:editId?(db.books.find(x=>x.id===editId)||{}).dateAjout||Date.now():Date.now(),
   };
   /* Journal : pages lues = différence avec l'état précédent. Les deux sont calculés avec le nombre de

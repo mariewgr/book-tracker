@@ -66,7 +66,7 @@ export function deleteSession(id){
   let active=null,startX=0,startY=0,curX=0,dragging=false,axis=null;
   function closeOthers(except){
     document.querySelectorAll('#dayDetail .swipeRow.open').forEach(r=>{
-      if(r!==except){r.classList.remove('open');r.querySelector('.swipeContent').style.transform='';}
+      if(r!==except){r.classList.remove('open');r.querySelector<HTMLElement>('.swipeContent').style.transform='';}
     });
   }
   function onDown(e){

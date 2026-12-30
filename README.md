@@ -39,7 +39,7 @@ Application web de suivi de lecture, pensée pour iPhone (plein écran depuis l'
 - Stockage local + **sync cloud temps réel** via Supabase (Postgres) : sauvegarde automatique ~1 s après chaque modification, récupération sur n'importe quel appareil connecté au même compte.
 - **Fonctionne partiellement hors ligne** : une fois connectée au moins une fois sur un appareil, ta bibliothèque reste consultable et modifiable sans réseau (badge « 📴 Hors ligne » dans l'en-tête) — la synchronisation reprend automatiquement au retour de la connexion, et les modifications faites entre-temps sur un autre appareil sont fusionnées avec les tiennes. La toute première connexion sur un nouvel appareil nécessite du réseau.
 - **Export/Import JSON**, et import direct des sauvegardes **Book Nova** (livres, statuts, notes, sessions de lecture).
-- Icônes personnalisables : dépose des PNG (`book.png`, `shelf.png`, etc.) dans `public/` — repli automatique sur les icônes SVG intégrées.
+- Icônes personnalisables : dépose des PNG (`book.png`, `shelf.png`, etc.) dans `public/` (144 px suffisent pour une icône) — repli automatique sur les icônes SVG intégrées.
 
 ## Développement local
 
@@ -47,13 +47,14 @@ Application web de suivi de lecture, pensée pour iPhone (plein écran depuis l'
 npm install
 npm run dev      # serveur de dev avec rechargement automatique
 npm run build    # build de production dans dist/
+npm run check    # vérifie les types et lance les tests (sync, journal, fusion, profils)
 ```
 
 ## Déploiement (GitHub Pages)
 
 1. Pousse le dépôt sur GitHub (public).
 2. Sur GitHub : **Settings → Pages** → Source : **GitHub Actions**.
-3. Chaque `git push` sur `main` déclenche `.github/workflows/deploy.yml`, qui build (`npm run build`) et publie automatiquement. Suivi dans l'onglet **Actions**.
+3. Chaque `git push` sur `main` déclenche `.github/workflows/deploy.yml`, qui vérifie (`npm run check`), build (`npm run build`) et publie automatiquement. Si une vérification échoue, rien n'est publié et la version en ligne ne change pas. Suivi dans l'onglet **Actions**.
 4. Après 1-2 min, l'app est en ligne : `https://TON-PSEUDO.github.io/NOM-DU-DEPOT/`.
 5. Sur iPhone : ouvre l'URL dans **Safari** → **Partager** → **« Sur l'écran d'accueil »**. L'app s'ouvre en plein écran.
 

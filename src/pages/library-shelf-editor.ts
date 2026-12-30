@@ -1,7 +1,7 @@
 /* Édition de la vue « grande bibliothèque » (glisser-déposer, séparations, décorations). */
 import {spineW} from '../core/book-utils';
 import {db,save} from '../core/state';
-import {closeModals,esc,uid} from '../core/utils';
+import {closeModals,esc,inputEl,uid} from '../core/utils';
 import {render} from '../main';
 import {libEffItems} from './library';
 import {layoutShelfRows,pileEl,standEl} from './shelves';
@@ -9,7 +9,7 @@ import {layoutShelfRows,pileEl,standEl} from './shelves';
 export let libItemsW=[];
 export function openLibEdit(){
   libItemsW=libEffItems().map(x=>({...x}));
-  document.getElementById('lib_rows').value=(db.settings.libLayout&&db.settings.libLayout.rows)||8;
+  inputEl('lib_rows').value=(db.settings.libLayout&&db.settings.libLayout.rows)||8;
   document.getElementById('libDecoPicker').innerHTML=Object.keys(DECO_KINDS).map(k=>
     `<button type="button" class="smallbtn" title="${esc(DECO_LABELS[k])}" onclick="addLibDeco('${k}')" style="padding:4px 8px">
       <img src="${DECO_KINDS[k]}" alt="" style="height:28px;width:auto;display:block;vertical-align:middle">
@@ -39,7 +39,7 @@ export function libEditGroups(){
   });
   return groups;
 }
-export function renderLibEditViz(dragKey){
+export function renderLibEditViz(dragKey?){
   const wrap=document.getElementById('libEditViz');
   if(!wrap)return;
   const groups=libEditGroups();
@@ -47,7 +47,7 @@ export function renderLibEditViz(dragKey){
     wrap.innerHTML='<div class="shelfviz"><div class="shelfinner"><div class="shelfrow"><div style="color:var(--txt2);font-size:.85rem;align-self:center;padding:0 10px">Aucun livre.</div></div><div class="board"></div></div></div>';
     return;
   }
-  const nRows=Math.max(1,Math.min(8,+document.getElementById('lib_rows').value||1));
+  const nRows=Math.max(1,Math.min(8,+inputEl('lib_rows').value||1));
   const cap=Math.max(240,(wrap.clientWidth||window.innerWidth-32)-44);
   const rows=layoutShelfRows(groups,nRows,cap);
   const slot=(i,html,w,h,removable)=>{
@@ -103,9 +103,9 @@ export function addLibDeco(kind){libItemsW.push({deco:true,kind,id:uid(),row:1})
   }
   function removeGhost(){if(ghostEl){ghostEl.remove();ghostEl=null;}}
   document.addEventListener('pointerdown',e=>{
-    const w=wrap();if(!w||!w.contains(e.target))return;
-    const slot=e.target.closest('.shelfSlot');
-    if(!slot||e.target.closest('.slotDel'))return;
+    const w=wrap(),target=e.target as Element;if(!w||!w.contains(target))return;
+    const slot=target.closest<HTMLElement>('.shelfSlot');
+    if(!slot||target.closest('.slotDel'))return;
     const i=+slot.dataset.li;
     dragging={key:libItemKey(libItemsW[i]),startX:e.clientX,startY:e.clientY,el:slot,dropRow:null};
     movedFar=false;
@@ -123,11 +123,11 @@ export function addLibDeco(kind){libItemsW.push({deco:true,kind,id:uid(),row:1})
     e.preventDefault();
     moveGhost(e.clientX,e.clientY);
     const overEl=document.elementFromPoint(e.clientX,e.clientY);
-    const overSlot=overEl&&overEl.closest('.shelfSlot');
+    const overSlot=overEl&&overEl.closest<HTMLElement>('.shelfSlot');
     if(overSlot){
       const r=overSlot.getBoundingClientRect();
       const before=e.clientX<r.left+r.width/2;
-      const rowEl=overSlot.closest('.shelfrow');
+      const rowEl=overSlot.closest<HTMLElement>('.shelfrow');
       dragging.dropRow=rowEl?+rowEl.dataset.row:null;
       const targetIdx=+overSlot.dataset.li;
       const key=targetIdx+':'+(before?'b':'a');
@@ -145,7 +145,7 @@ export function addLibDeco(kind){libItemsW.push({deco:true,kind,id:uid(),row:1})
         }
       }
     }else{
-      const rowEl=overEl&&overEl.closest&&overEl.closest('.shelfrow');
+      const rowEl=overEl&&overEl.closest<HTMLElement>('.shelfrow');
       dragging.dropRow=rowEl?+rowEl.dataset.row:null;
       lastKey=null;
     }
@@ -171,7 +171,7 @@ export function finalizeLibDrag(key,dropRow){
   if(item)item.row=targetRow;
   if(targetRow){
     const wrap=document.getElementById('libEditViz');
-    const nRows=Math.max(1,Math.min(8,+document.getElementById('lib_rows').value||1));
+    const nRows=Math.max(1,Math.min(8,+inputEl('lib_rows').value||1));
     const cap=Math.max(240,((wrap&&wrap.clientWidth)||window.innerWidth-32)-44);
     const rows=layoutShelfRows(libEditGroups(),nRows,cap);
     const rowOfIndex=new Map();
@@ -184,7 +184,7 @@ export function finalizeLibDrag(key,dropRow){
   renderLibEditViz();
 }
 export function saveLibLayout(){
-  db.settings.libLayout={rows:Math.max(1,Math.min(8,+document.getElementById('lib_rows').value||1)),items:libItemsW};
+  db.settings.libLayout={rows:Math.max(1,Math.min(8,+inputEl('lib_rows').value||1)),items:libItemsW};
   save();closeModals();render();
 }
 

@@ -9,7 +9,7 @@ export const PLUS_TABS=new Set(['saga','rank','defi','stats','disc','feedback','
 export function switchTab(t){
   tab=t;
   try{sessionStorage.setItem('mabibli_tab',t);}catch(e){}
-  document.querySelectorAll('nav button').forEach(b=>
+  document.querySelectorAll<HTMLElement>('nav button').forEach(b=>
     b.classList.toggle('active',b.dataset.v===t||(b.dataset.v==='plus'&&PLUS_TABS.has(t))));
   TAB_KEYS.forEach(v=>document.getElementById('view-'+v).classList.toggle('hidden',v!==t));
   const fab=document.getElementById('fab');

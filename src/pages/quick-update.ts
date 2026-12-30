@@ -1,7 +1,7 @@
 /* Mise à jour rapide de l'avancement + changement de statut rapide. */
 import {fmt,localToday} from '../core/book-utils';
 import {db,save} from '../core/state';
-import {askConfirm,closeModals,confetti,uid} from '../core/utils';
+import {askConfirm,closeModals,confetti,inputEl,uid} from '../core/utils';
 import {render} from '../main';
 import {editId,openEdit,saveBook} from './book-form';
 import {openInfo} from './book-info';
@@ -16,33 +16,33 @@ export function openQuick(id){
   document.getElementById('quickPages').classList.toggle('hidden',!paper);
   document.getElementById('quickPct').classList.toggle('hidden',paper);
   if(paper){
-    document.getElementById('q_page').value=b.pageActuelle||'';
+    inputEl('q_page').value=b.pageActuelle||'';
     document.getElementById('q_pageHint').textContent=b.pages?'sur '+b.pages+' pages':'';
     document.getElementById('q_pctHint').textContent='';
   }else{
-    document.getElementById('q_prog').value=b.progression||0;
-    document.getElementById('q_progNum').value=b.progression||'';
+    inputEl('q_prog').value=b.progression||0;
+    inputEl('q_progNum').value=b.progression||'';
     document.getElementById('q_progVal').textContent=(b.progression||0)+' %';
     /* Sans nombre de pages, un % ne peut pas être converti en pages lues : rien n'irait au journal */
     document.getElementById('q_pctHint').textContent=b.pages?'':'⚠️ Ce livre n\'a pas de nombre de pages : renseigne-le (Modifier) pour que tes pages lues apparaissent dans le journal.';
   }
-  document.getElementById('q_date').value=localToday();
+  inputEl('q_date').value=localToday();
   document.getElementById('quickModal').classList.add('open');
 }
 export function saveQuick(finish){
   const b=db.books.find(x=>x.id===quickId);if(!b)return;
   const paper=fmt(b)==='papier';
-  const today=document.getElementById('q_date').value||localToday();
+  const today=inputEl('q_date').value||localToday();
   const oldRead=paper?(b.pageActuelle||0):Math.round((b.progression||0)/100*(b.pages||0));
   if(!finish){
     if(paper){
-      let p=Math.max(0,+document.getElementById('q_page').value||0);
+      let p=Math.max(0,+inputEl('q_page').value||0);
       if(b.pages)p=Math.min(p,b.pages);
       b.pageActuelle=p;
       b.progression=b.pages?Math.round(p/b.pages*100):0;
       if(b.pages&&p>=b.pages)finish=true;
     }else{
-      b.progression=+document.getElementById('q_prog').value;
+      b.progression=+inputEl('q_prog').value;
       if(b.progression>=100)finish=true;
     }
   }
