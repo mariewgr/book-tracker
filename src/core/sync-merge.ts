@@ -63,6 +63,8 @@ export function mergeLibraries(base,local,remote){
     const book:any=fields(b,l,r,PROGRESS);
     /* une relecture ajoutée sur chaque appareil : les deux comptent */
     if(l.lectures||r.lectures)book.lectures=mergeList(b.lectures,l.lectures,r.lectures,x=>x.id,fields);
+    /* même chose pour les citations, de simples textes */
+    if(l.citations||r.citations)book.citations=mergeList(b.citations,l.citations,r.citations,x=>x,(_,x)=>x);
     return book;
   });
   ['sessions','shelves','tandems','loans'].forEach(k=>{out[k]=list(k,x=>x.id);});

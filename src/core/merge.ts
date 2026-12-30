@@ -6,7 +6,9 @@ const isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const filled=v=>!(v===undefined||v===null||v===''||v===0||
   (Array.isArray(v)&&!v.length)||(isObj(v)&&!Object.keys(v).length));
 const union=(a,b)=>[...new Set([...(a||[]),...(b||[])])];
-const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+/* Texte réduit à ses lettres et chiffres, sans accents ni majuscules : pour comparer et chercher */
+export const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+  .replace(/œ/g,'oe').replace(/æ/g,'ae').replace(/[^a-z0-9]+/g,' ').trim();
 
 function updateFields(cur,inc,skip=[]){
   Object.keys(inc).forEach(k=>{
@@ -107,7 +109,7 @@ export function mergeBackup(db,inc,{nova=false}={}){
     const i=list.findIndex(x=>same(x,item));
     if(i<0)list.push(item);else list[i]={...list[i],...item,id:list[i].id};
   });
-  upsert(db.loans,inc.loans||[],(a,b)=>a.id===b.id);
+  upsert(db.loans,(inc.loans||[]).map(l=>l.bookId?{...l,bookId:id(l.bookId)}:l),(a,b)=>a.id===b.id);
   upsert(db.shelves,(inc.shelves||[]).map(s=>({...s,
     items:(s.items||[]).map(it=>({...it,bookId:id(it.bookId)})),
     ...(s.overrides?{overrides:Object.fromEntries(Object.entries(s.overrides).map(([k,v])=>[id(k),v]))}:{})

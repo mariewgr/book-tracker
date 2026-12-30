@@ -7,6 +7,7 @@ import {esc,inputEl} from '../core/utils';
 import {render} from '../main';
 import {openInfo} from './book-info';
 import {openLibEdit} from './library-shelf-editor';
+import {activeLoans,loanLabel} from './loans';
 import {openQuick} from './quick-update';
 import {renderGenreFilter,sagaNames} from './sagas';
 import {shelfVisual} from './shelves';
@@ -156,8 +157,9 @@ export function renderLib(){
     el.innerHTML=`<div class="empty"><span class="big">${icSvg('book')}</span>${db.books.length?'Aucun résultat.':'Ta bibliothèque est vide.<br>Appuie sur <b>+</b> pour ajouter ton premier livre !'}</div>`;
     return;
   }
+  const loans=activeLoans();
   el.innerHTML=list.map(b=>{
-    const[sl,sc]=STATUT[b.statut];
+    const[sl,sc]=STATUT[b.statut],loan=loans.get(b.id);
     return `<div class="book" onclick="openInfo('${b.id}')">
       <div class="top">${coverEl(b.couverture,'')}<div class="tinfo"><h3>${esc(b.titre)}</h3><div class="auth">${esc(b.auteur)||'—'}</div></div>
       <span class="badge ${sc}">${sl}</span></div>
@@ -166,6 +168,7 @@ export function renderLib(){
         ${b.genre?`<span>${icSvg('tag')} ${esc(b.genre)}</span>`:''}
         ${b.saga?`<span>${icSvg('saga')} ${esc(b.saga)}${b.tome?' T'+b.tome:''}</span>`:''}
         ${b.pages?`<span>${b.pages} p.</span>`:''}
+        ${loan?`<span style="color:var(--gold);font-weight:700">🤝 ${esc(loanLabel(loan))}</span>`:''}
         ${isUpcoming(b)?`<span style="color:var(--accent2);font-weight:700">${icSvg('soon')} Sortie le ${fmtDateFr(b.dateParution)}</span>`:''}
         ${(b.statut==='done'||b.statut==='dnf')&&b.note?`<span class="stars">${'★'.repeat(b.note)}${'☆'.repeat(5-b.note)}</span>`:''}
         ${b.statut==='reading'?`<span style="color:var(--accent);font-weight:700">${fmt(b)==='papier'&&b.pages?`p. ${b.pageActuelle||0}/${b.pages}`:(b.progression||0)+' %'}</span>`:''}

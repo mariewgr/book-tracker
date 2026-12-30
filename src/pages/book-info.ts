@@ -4,15 +4,18 @@ import {t} from '../core/i18n';
 import {coverEl,icSvg,imgFallback} from '../core/icons';
 import {pickImage,reRognerBookImage} from '../core/images';
 import {readings} from '../core/readings';
-import {db,save} from '../core/state';
-import {askConfirm,askText,closeModals,esc,toast} from '../core/utils';
+import {db} from '../core/state';
+import {closeModals,esc,inputEl,toast} from '../core/utils';
 import {SUBCATS,openEdit} from './book-form';
 import {gemKey,gemVision} from './isbn-scan';
+import {activeLoans,loanLabel} from './loans';
 import {quickSetStatut} from './quick-update';
+import {openQuote,quoteHTML} from './quotes';
 import {openSpineFind} from './spine-tools';
 
 export function openInfo(id){
   const b=db.books.find(x=>x.id===id);if(!b)return;
+  const loan=activeLoans().get(id);
   const all=readings(b),past=[...(b.lectures||[])].sort((x,y)=>y.fin.localeCompare(x.fin));
   const rows=[
     ['Format',FMT[fmt(b)]],
@@ -84,30 +87,19 @@ export function openInfo(id){
     ${b.resume?`<div style="margin-top:12px;font-size:.9rem;line-height:1.5"><span style="color:var(--txt2)">Mon résumé :</span><br>${esc(b.resume)}</div>`:''}
     ${b.finNote?`<details style="margin-top:12px;font-size:.9rem;line-height:1.5"><summary style="color:var(--gold);cursor:pointer;font-weight:700">${icSvg('warning')} La fin (spoilers)</summary><div style="margin-top:6px">${esc(b.finNote)}</div></details>`:''}
     ${b.avis?`<div style="margin-top:12px;font-size:.9rem;line-height:1.5"><span style="color:var(--txt2)">Commentaires :</span><br>${esc(b.avis)}</div>`:''}
+    <div style="margin-top:14px">${loan
+      ?`<div class="mile" style="cursor:pointer;margin-bottom:0" onclick="openLoan(this.dataset.l)" data-l="${esc(loan.id)}"><span class="name">🤝 ${esc(loanLabel(loan))}</span>${loan.date?`<span class="h">${fmtDateFr(loan.date)}</span>`:''}</div>`
+      :`<button class="smallbtn" onclick="openLoan(null,'${b.id}')">🤝 Prêter ce livre</button>`}</div>
     <div style="margin-top:14px">
       <span style="color:var(--txt2);font-size:.85rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px">Citations</span>
-      ${(b.citations||[]).map((q,i)=>`<div class="mile" style="cursor:pointer" onclick="delCitation('${b.id}',${i})"><span class="name" style="font-style:italic">“${esc(q)}”</span></div>`).join('')}
+      ${(b.citations||[]).map(q=>quoteHTML(b,q)).join('')}
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-        <button class="smallbtn" onclick="addCitation('${b.id}')">＋ Ajouter une citation</button>
+        <button class="smallbtn" onclick="openQuote('${b.id}')">＋ Ajouter une citation</button>
         <button class="smallbtn" onclick="ocrCitation('${b.id}')">${icSvg('camera')} Depuis une photo</button>
       </div>
     </div>`;
   document.getElementById('infoEditBtn').onclick=()=>{closeModals();openEdit(id);};
   document.getElementById('infoModal').classList.add('open');
-}
-export function addCitation(id){
-  askText('Ta citation','',t=>{
-    if(!t)return;
-    const b=db.books.find(x=>x.id===id);if(!b)return;
-    b.citations=b.citations||[];b.citations.push(t);
-    save();openInfo(id);
-  });
-}
-export function delCitation(id,i){
-  askConfirm('Supprimer cette citation ?',()=>{
-    const b=db.books.find(x=>x.id===id);if(!b)return;
-    b.citations.splice(i,1);save();openInfo(id);
-  },'Supprimer');
 }
 /* Citation depuis une photo (OCR Gemini) */
 export let quoteBookId=null;
@@ -130,12 +122,9 @@ export function onQuotePicked(inp){
     const b64=c.toDataURL('image/jpeg',0.82).split(',')[1];
     try{
       const txt=await gemVision('Transcris exactement le passage surligné ou principal de cette page de livre, sans rien ajouter. Réponds uniquement avec le texte.',b64,false,true);
-      askText('Citation transcrite — corrige si besoin',txt,t=>{
-        if(!t)return;
-        const b=db.books.find(x=>x.id===quoteBookId);if(!b)return;
-        b.citations=b.citations||[];b.citations.push(t);
-        save();openInfo(quoteBookId);
-      });
+      /* à relire et corriger avant d'enregistrer ; s'ajoute à ce qui était déjà saisi */
+      const typed=document.getElementById('quoteModal').classList.contains('open')?inputEl('ct_text').value.trim():'';
+      openQuote(quoteBookId,null,[typed,txt].filter(Boolean).join('\n'));
     }catch(e){toast('Transcription impossible 😕 — réessaie avec une photo plus nette');}
   };
   img.src=URL.createObjectURL(f);

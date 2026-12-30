@@ -190,6 +190,18 @@
     <div id="tandemWrap"></div>
   </section>
 
+  <!-- PRÊTS -->
+  <section id="view-loans" class="hidden">
+    <div id="loanWrap"></div>
+  </section>
+
+  <!-- CITATIONS -->
+  <section id="view-quotes" class="hidden">
+    <button class="btn" onclick="openQuote(null)">＋ Ajouter une citation</button>
+    <input class="search" id="quoteSearch" placeholder="🔍 Un mot, un titre, un auteur…" oninput="renderQuotes()" style="margin-top:12px">
+    <div id="quoteList"></div>
+  </section>
+
   <!-- SAGAS -->
   <section id="view-saga" class="hidden">
     <input class="search" id="sagaSearch" placeholder="🔍 Chercher une saga…" oninput="renderSagas()">
@@ -285,6 +297,8 @@
     <h2>Plus</h2>
     <button class="btn ghost menub" onclick="closeModals();switchTab('saga')"><span data-spr="saga" data-spr-size="20"><svg class="icn"><use href="#i-saga"/></svg></span> Sagas</button>
     <button class="btn ghost menub" onclick="closeModals();switchTab('tandem')">👯 Lectures en tandem</button>
+    <button class="btn ghost menub" onclick="closeModals();switchTab('loans')">🤝 Prêts et emprunts</button>
+    <button class="btn ghost menub" onclick="closeModals();switchTab('quotes')"><span data-spr="comment" data-spr-size="20"><svg class="icn"><use href="#i-comment"/></svg></span> Citations</button>
     <button class="btn ghost menub" onclick="closeModals();switchTab('rank')"><span data-spr="trophy" data-spr-size="20"><svg class="icn"><use href="#i-trophy"/></svg></span> Top — mon classement</button>
     <button class="btn ghost menub" onclick="closeModals();switchTab('defi')"><span data-spr="pile" data-spr-size="20"><svg class="icn"><use href="#i-ruler"/></svg></span> Défi de la pile</button>
     <button class="btn ghost menub" onclick="closeModals();switchTab('stats')"><span data-spr="chart" data-spr-size="20"><svg class="icn"><use href="#i-chart"/></svg></span> Statistiques</button>
@@ -580,6 +594,52 @@
     <input id="tq_date" type="date">
     <button class="btn" onclick="saveTandemQuick()">Enregistrer</button>
     <button class="btn ghost" onclick="closeModals()">Annuler</button>
+  </div>
+</div>
+
+<!-- MODAL PRÊT -->
+<div class="overlay" id="loanModal" onclick="if(event.target===this)closeLoan()">
+  <div class="sheet">
+    <h2 id="ln_head"></h2>
+    <div class="seg" id="ln_type">
+      <button type="button" data-val="prete" class="on" onclick="segPick(this)">Je prête</button>
+      <button type="button" data-val="emprunte" onclick="segPick(this)">J'emprunte</button>
+    </div>
+    <label>Livre</label>
+    <input id="ln_titre" autocomplete="off" placeholder="Titre du livre" oninput="loanSearch()">
+    <div id="ln_sug" style="margin-top:6px"></div>
+    <label>Personne</label>
+    <input id="ln_personne" list="ln_people" autocomplete="off" placeholder="Ex : Léa, la médiathèque…">
+    <datalist id="ln_people"></datalist>
+    <label>Depuis le</label>
+    <input id="ln_date" type="date">
+    <label>Remarque</label>
+    <input id="ln_note" placeholder="Ex : à rendre avant les vacances">
+    <label id="ln_renduWrap" style="display:flex;align-items:center;gap:8px;margin-top:12px;text-transform:none;font-size:.85rem">
+      <input type="checkbox" id="ln_rendu" style="width:auto">
+      Le livre a été rendu
+    </label>
+    <button class="btn" onclick="saveLoan()">Enregistrer</button>
+    <button class="btn danger hidden" id="ln_del" onclick="deleteLoan()">Supprimer</button>
+    <button class="btn ghost" onclick="closeLoan()">Annuler</button>
+  </div>
+</div>
+
+<!-- MODAL CITATION -->
+<div class="overlay" id="quoteModal" onclick="if(event.target===this)closeQuote()">
+  <div class="sheet">
+    <h2>Citation</h2>
+    <div id="ct_book"></div>
+    <label>Texte</label>
+    <textarea id="ct_text" rows="6" placeholder="Le passage que tu veux garder…"></textarea>
+    <button type="button" class="smallbtn" id="ct_photo" style="margin-top:8px" onclick="quotePhoto()"><span data-spr="camera" data-spr-size="16"><svg class="icn"><use href="#i-camera"/></svg></span> Depuis une photo</button>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button type="button" class="smallbtn" id="ct_copy" onclick="copyQuote()"><span data-spr="copy" data-spr-size="16"><svg class="icn"><use href="#i-copy"/></svg></span> Copier</button>
+      <button type="button" class="smallbtn" id="ct_share" onclick="shareQuote()"><span data-spr="send" data-spr-size="16"><svg class="icn"><use href="#i-send"/></svg></span> Partager</button>
+    </div>
+    <button class="btn" onclick="saveQuote()">Enregistrer</button>
+    <button class="btn danger hidden" id="ct_del" onclick="deleteQuote()">Supprimer</button>
+    <button class="btn ghost" onclick="closeQuote()">Annuler</button>
   </div>
 </div>
 

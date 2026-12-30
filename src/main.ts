@@ -9,7 +9,7 @@ import {closeModals,dlgAct,esc} from './core/utils';
 import {handleAuthSubmit,handleForgotPassword,handleResetPassword,signInWithOAuth,toggleAuthMode} from './pages/auth';
 import {exportData,importData} from './pages/backup';
 import {openAdd,pickSaga,renderStars,sagaSuggest,saveBook,segPick,setProg,setSmut,setStarVal,setSub,toggleStatutFields,updateDupMsg,updateParutionMsg} from './pages/book-form';
-import {addCitation,delCitation,ocrCitation,onQuotePicked,openInfo} from './pages/book-info';
+import {ocrCitation,onQuotePicked,openInfo} from './pages/book-info';
 import {choosePileAvatar,openPileAvatarPicker,renderDefi,toggleDefiScope} from './pages/defi';
 import {discLoad,discSwipe,renderDisc} from './pages/discover';
 import {addComment,backfillFeed,clearPcBook,closePostCompose,deletePost,openPostCompose,pcPickBook,pickPostPhoto,renderFeed,removePcPhoto,renderPcBookChip,renderPcBookResults,submitPost,toggleComments,toggleReaction} from './pages/feed';
@@ -20,8 +20,10 @@ import {applySearch,closeScanner,lookupISBN,onFichePicked,openScanner,pickFiche,
 import {calMove,deleteSession,renderCal,selectCalDay} from './pages/journal';
 import {renderLib,setLibFilter,setLibSort,setLibViewMode} from './pages/library';
 import {addLibDeco,addLibDivider,libRemoveAt,libSlotTap,openLibEdit,renderLibEditViz,saveLibLayout} from './pages/library-shelf-editor';
+import {closeLoan,deleteLoan,loanSearch,openLoan,pickLoanBook,renderLoans,returnLoan,saveLoan} from './pages/loans';
 import {addBookFromPreview,closeBookPreview,closeProfileVisitor,openBookPreview,openProfileVisitor} from './pages/profile-visitor';
 import {deleteBook,openQuick,quickSetStatut,saveQuick} from './pages/quick-update';
+import {closeQuote,copyQuote,deleteQuote,openQuote,pickQuoteBook,quoteBookSearch,quotePhoto,renderQuotes,saveQuote,shareQuote} from './pages/quotes';
 import {rankAdd,rankMove,rankRemove,renderRank,renderRankAdd} from './pages/ranking';
 import {closeReading,deleteReading,openReading,saveReading,setReadingStar} from './pages/reading';
 import {renderSagas} from './pages/sagas';
@@ -42,7 +44,7 @@ export function render(){
   applyTheme();
   const map={home:renderHome,lib:renderLib,shelf:renderShelves,saga:renderSagas,
     rank:renderRank,defi:renderDefi,stats:renderStats,cal:renderCal,disc:renderDisc,feedback:()=>{},
-    friends:renderFriends,feed:renderFeed,tandem:renderTandem};
+    friends:renderFriends,feed:renderFeed,tandem:renderTandem,loans:renderLoans,quotes:renderQuotes};
   (map[tab]||renderHome)();
 }
 /* Charge la copie locale du compte `uid` (et rien d'autre). */
@@ -159,7 +161,6 @@ new MutationObserver(()=>{
 declare global { interface Window { [key: string]: any } }
 window.acceptFriendRequest=acceptFriendRequest;
 window.addBookFromPreview=addBookFromPreview;
-window.addCitation=addCitation;
 window.addComment=addComment;
 window.applySearch=applySearch;
 window.backfillFeed=backfillFeed;
@@ -180,7 +181,6 @@ window.copyFriendCode=copyFriendCode;
 window.createShelfFromCols=createShelfFromCols;
 window.cycleStat=cycleStat;
 window.declineFriendRequest=declineFriendRequest;
-window.delCitation=delCitation;
 window.deleteBook=deleteBook;
 window.quickSetStatut=quickSetStatut;
 window.deletePost=deletePost;
@@ -254,6 +254,8 @@ Object.assign(window,{closeTandem,deleteTandem,onTandemPicked,openTandem,openTan
 window.renderShelfAdd=renderShelfAdd;
 window.renderShelfEditViz=renderShelfEditViz;
 window.renderStars=renderStars;
+Object.assign(window,{closeLoan,deleteLoan,loanSearch,openLoan,pickLoanBook,returnLoan,saveLoan});
+Object.assign(window,{closeQuote,copyQuote,deleteQuote,openQuote,pickQuoteBook,quoteBookSearch,quotePhoto,renderQuotes,saveQuote,shareQuote});
 Object.assign(window,{closeReading,deleteReading,openReading,saveReading,setLibSort,setReadingStar,updateDupMsg});
 window.reRognerBookImage=reRognerBookImage;
 window.reRognerField=reRognerField;

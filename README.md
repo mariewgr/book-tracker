@@ -21,6 +21,12 @@ Application web de suivi de lecture, pensée pour iPhone (plein écran depuis l'
 ### Sagas
 - Regroupement des tomes d'une même saga (champ Saga + numéro de tome sur la fiche livre), suivi de progression (tomes lus / total).
 
+### Prêts et emprunts
+- Livres prêtés et empruntés : à qui, depuis quand, et « rendu » en un geste. Un livre prêté est signalé dans la bibliothèque et sur sa fiche.
+
+### Citations
+- Toutes les citations réunies par livre, avec recherche ; modification, copie et partage.
+
 ### Top (classement)
 - Un classement unique mêlant **livres et sagas**, réordonnable.
 
