@@ -13,8 +13,14 @@ export function genFriendCode(){
   let s='';for(let i=0;i<6;i++)s+=chars[Math.floor(Math.random()*chars.length)];
   return s;
 }
-/* Contenu des sections rendues publiques, envoyé au cloud pour que les ami·e·s voient le vrai
-   profil tel que réglé dans Profil → « Visible publiquement », pas seulement ses livres terminés.
+/* Nom et photo des comptes `ids` avec qui il existe un lien (demande, amitié, commentaire sous un
+   post visible). Le reste du profil n'est lisible qu'entre ami·e·s (règle RLS). */
+export async function loadNames(c,ids){
+  const {data}=await c.rpc('bibli_names',{p_ids:[...ids]});
+  return Object.fromEntries((data||[]).map(p=>[p.user_id,p]));
+}
+/* Contenu des sections partagées, envoyé au cloud pour que les ami·e·s voient le vrai profil tel
+   que réglé dans Profil → « Visible par mes ami·e·s », pas seulement ses livres terminés.
    Uniquement des données : le HTML est construit par l'app de la personne qui regarde — afficher
    du HTML reçu d'un autre compte lui permettrait d'exécuter du code dans la session en cours. */
 export function publicSections(){
@@ -57,15 +63,19 @@ export async function openFriendProfile(uid){
   const c=await sbClient();
   if(!c){document.getElementById('friendProfileBody').innerHTML='<div class="isbnmsg err">Connecte-toi pour voir les profils.</div>';return;}
   try{
-    const{data:prof,error}=await c.from('bibli_public_profiles').select('nom,photo,sections').eq('user_id',uid).maybeSingle();
+    const [{data:prof,error},names]=await Promise.all([
+      c.from('bibli_public_profiles').select('sections').eq('user_id',uid).maybeSingle(),
+      loadNames(c,[uid])
+    ]);
     if(error)throw error;
-    const nom=(prof&&prof.nom)||'Sans nom',photo=prof&&prof.photo;
+    const {nom='',photo=''}=names[uid]||{};
     let out=`<div style="text-align:center;margin-bottom:16px">
       <div style="display:flex;justify-content:center">${avatarHTML(photo,88)}</div>
-      <h2 style="margin:10px 0 0">${esc(nom)}</h2>
+      <h2 style="margin:10px 0 0">${esc(nom)||'Sans nom'}</h2>
     </div>`;
-    out+=cleanSections(prof&&prof.sections).map(sectionHTML).join('')||`<div class="empty">${icSvg('empty')} ${prof&&!prof.sections
-      ?'Ce profil s\'affichera dès que cette personne aura rouvert l\'app':'Rien n\'est visible publiquement sur ce profil pour l\'instant'}</div>`;
+    out+=cleanSections(prof&&prof.sections).map(sectionHTML).join('')||`<div class="empty">${icSvg('empty')} ${!prof
+      ?'Ce profil est visible seulement entre ami·e·s':(prof.sections?'Cette personne ne partage rien sur son profil pour l\'instant'
+      :'Ce profil s\'affichera dès que cette personne aura rouvert l\'app')}</div>`;
     document.getElementById('friendProfileBody').innerHTML=out;
   }catch(e){
     document.getElementById('friendProfileBody').innerHTML='<div class="isbnmsg err">⚠️ Impossible de charger ce profil — la colonne "sections" existe-t-elle sur bibli_public_profiles ? (voir le script SQL fourni)</div>';
@@ -97,11 +107,7 @@ export async function renderFriends(){
     const ids=new Set();
     rows.forEach(r=>{ids.add(r.user_id);ids.add(r.friend_id);});
     ids.delete(sbUser.id);
-    const profiles={};
-    if(ids.size){
-      const {data:profs}=await c.from('bibli_public_profiles').select('user_id,nom,photo,code').in('user_id',[...ids]);
-      (profs||[]).forEach(p=>profiles[p.user_id]=p);
-    }
+    const profiles=ids.size?await loadNames(c,ids):{};
     const nameOf=uid=>(profiles[uid]&&profiles[uid].nom)||'Sans nom';
     const photoOf=uid=>profiles[uid]&&profiles[uid].photo;
     const incoming=rows.filter(r=>r.friend_id===sbUser.id&&r.status==='pending');
@@ -134,7 +140,7 @@ export async function sendFriendRequest(){
   const c=await sbClient();
   if(!c||!sbUser){msg.className='isbnmsg err';msg.textContent="Connecte-toi d'abord.";return;}
   try{
-    const {data:found,error}=await c.from('bibli_public_profiles').select('user_id,nom').eq('code',code).maybeSingle();
+    const {data:found,error}=await c.rpc('bibli_find_by_code',{p_code:code}).maybeSingle();
     if(error)throw error;
     if(!found){msg.className='isbnmsg err';msg.textContent='Aucun compte avec ce code 😕';return;}
     if(found.user_id===sbUser.id){msg.className='isbnmsg err';msg.textContent="C'est ton propre code 😉";return;}

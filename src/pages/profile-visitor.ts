@@ -169,18 +169,18 @@ export function openProfileVisitor(){
   let out=`<div style="text-align:center;margin-bottom:20px">
     <div style="display:flex;justify-content:center;margin-bottom:10px">${avatarHTML(photo,96)}</div>
     <h2 style="margin:0">${esc(name)}</h2>
-    <div style="color:var(--txt2);font-size:.8rem;margin-top:4px">${icSvg('preview')} Aperçu — ce que verrait un·e visiteur·se</div>
+    <div style="color:var(--txt2);font-size:.8rem;margin-top:4px">${icSvg('preview')} Aperçu — ce que voient tes ami·e·s</div>
   </div>`;
   const sections=pfSectionsW.filter(s=>s.on);
-  out+=sections.length?sections.map(s=>sectionHTML(sectionData(s.key))).join(''):'<div class="empty">Rien n\'est encore visible publiquement.<br>Coche au moins une section ci-dessus.</div>';
+  out+=sections.length?sections.map(s=>sectionHTML(sectionData(s.key))).join(''):'<div class="empty">Rien n\'est encore visible par tes ami·e·s.<br>Coche au moins une section ci-dessus.</div>';
   document.getElementById('pfVisitorBody').innerHTML=out;
   document.getElementById('profileVisitorModal').classList.add('open');
 }
 export function closeProfileVisitor(){document.getElementById('profileVisitorModal').classList.remove('open');}
 
 /* ---------- Amis + Fil d'actualité ----------
-   Nécessite 3 tables Supabase en plus de "bibli" : bibli_public_profiles (code ami + nom,
-   lisible par tous les comptes connectés), bibli_friends (demandes/relations), bibli_feed
+   Nécessite 3 tables Supabase en plus de "bibli" : bibli_public_profiles (code ami + profil,
+   lisible entre ami·e·s ; nom et photo via la fonction bibli_names), bibli_friends (demandes/relations), bibli_feed
    (livres terminés, visibles par soi-même + ami·e·s accepté·e·s via RLS). Voir le script SQL
    fourni pour les créer — sans ces tables, ces fonctions échouent proprement (message d'erreur
    explicite) sans jamais toucher aux données locales. */

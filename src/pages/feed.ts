@@ -6,7 +6,7 @@ import {setImgTarget} from '../core/images';
 import {db} from '../core/state';
 import {cloudAction,sbClient,sbUser} from '../core/supabase';
 import {askConfirm,esc,toast,uid} from '../core/utils';
-import {avatarHTML,openFriendProfile} from './friends';
+import {avatarHTML,loadNames,openFriendProfile} from './friends';
 import {bookMatch} from './library';
 import {bookDataAttr,openBookPreview} from './profile-visitor';
 
@@ -53,11 +53,7 @@ export async function renderFeed(){
   feedRows.forEach(r=>ids.add(r.user_id));
   postRows.forEach(r=>ids.add(r.user_id));
   comments.forEach(r=>ids.add(r.user_id));
-  const profiles={};
-  if(ids.size){
-    const {data:profs}=await c.from('bibli_public_profiles').select('user_id,nom,photo').in('user_id',[...ids]);
-    (profs||[]).forEach(p=>profiles[p.user_id]=p);
-  }
+  const profiles=await loadNames(c,ids);
   const nameOf=uid=>uid===sbUser.id?'Toi':((profiles[uid]&&profiles[uid].nom)||'Un·e ami·e');
   const photoOf=uid=>profiles[uid]&&profiles[uid].photo;
   const items=[

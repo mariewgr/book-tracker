@@ -87,8 +87,7 @@ Note : la clé « anon public » n'est pas un secret — tes données sont prot�
 Pour utiliser la page **👥 Mes amis** et le **📰 Fil d'actualité**, exécute ce script en plus dans le **SQL Editor** :
 
 ```sql
--- Profils publics (nom + code ami + contenu des sections publiques, visibles par les
--- autres comptes connectés)
+-- Profils (nom + code ami + contenu des sections partagées), visibles entre ami·e·s
 create table public.bibli_public_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   code text unique not null,
@@ -98,7 +97,6 @@ create table public.bibli_public_profiles (
   updated_at timestamptz not null default now()
 );
 alter table public.bibli_public_profiles enable row level security;
-create policy "lecture publique" on public.bibli_public_profiles for select using (true);
 create policy "ecriture perso" on public.bibli_public_profiles for insert to authenticated
   with check (auth.uid() = user_id);
 create policy "maj perso" on public.bibli_public_profiles for update to authenticated
@@ -125,6 +123,59 @@ create policy "supprimer" on public.bibli_friends for delete to authenticated
 -- Seul le statut d'une demande est modifiable, jamais les deux comptes concernés
 revoke update on public.bibli_friends from anon, authenticated;
 grant update (status) on public.bibli_friends to authenticated;
+
+-- Un profil n'est lisible que par soi-même et ses ami·e·s accepté·e·s
+create policy "lecture entre amis" on public.bibli_public_profiles for select to authenticated
+  using (
+    auth.uid() = user_id
+    or exists (
+      select 1 from public.bibli_friends f
+      where f.status = 'accepted'
+        and ((f.user_id = auth.uid() and f.friend_id = bibli_public_profiles.user_id)
+          or (f.friend_id = auth.uid() and f.user_id = bibli_public_profiles.user_id))
+    )
+  );
+
+-- Trouver un compte par son code ami exact, pour lui envoyer une demande
+create or replace function public.bibli_find_by_code(p_code text)
+returns table (user_id uuid, nom text)
+language sql stable security definer set search_path = '' as $$
+  select p.user_id, p.nom from public.bibli_public_profiles p
+  where p.code = p_code and auth.uid() is not null;
+$$;
+
+-- Nom et photo, seulement pour les comptes avec qui j'ai un lien : moi, demande ou amitié,
+-- commentaire sous un post que je peux voir
+create or replace function public.bibli_names(p_ids uuid[])
+returns table (user_id uuid, nom text, photo text)
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  me uuid := auth.uid();
+  linked uuid[];
+begin
+  linked := array(
+    select case when f.user_id = me then f.friend_id else f.user_id end
+    from public.bibli_friends f where me in (f.user_id, f.friend_id)
+  ) || me;
+  if to_regclass('public.bibli_comments') is not null then
+    linked := linked || array(
+      select c.user_id from public.bibli_comments c
+      join public.bibli_posts p on p.id = c.post_id
+      where c.user_id = any (p_ids) and (p.user_id = me or exists (
+        select 1 from public.bibli_friends f
+        where f.status = 'accepted'
+          and ((f.user_id = me and f.friend_id = p.user_id)
+            or (f.friend_id = me and f.user_id = p.user_id))
+      ))
+    );
+  end if;
+  return query
+    select p.user_id, p.nom, p.photo from public.bibli_public_profiles p
+    where p.user_id = any (p_ids) and p.user_id = any (linked);
+end $$;
+
+revoke execute on function public.bibli_find_by_code(text), public.bibli_names(uuid[]) from public, anon;
+grant execute on function public.bibli_find_by_code(text), public.bibli_names(uuid[]) to authenticated;
 
 -- Fil d'actualité : un livre terminé par entrée, visible par soi-même + ami·e·s accepté·e·s
 create table public.bibli_feed (
@@ -353,9 +404,88 @@ alter table public.bibli_public_profiles drop column if exists html;
 
 Le profil d'un·e ami·e réapparaît dès que cette personne a rouvert l'app.
 
+**3. Limiter les profils aux ami·e·s** (avant, tout le monde pouvait les lire) :
+
+```sql
+begin;
+
+-- Retire toutes les règles actuelles de bibli_public_profiles, quel que soit leur nom
+do $$
+declare p record;
+begin
+  for p in select policyname from pg_policies
+           where schemaname = 'public' and tablename = 'bibli_public_profiles' loop
+    execute format('drop policy %I on public.bibli_public_profiles', p.policyname);
+  end loop;
+end $$;
+
+alter table public.bibli_public_profiles enable row level security;
+create policy "ecriture perso" on public.bibli_public_profiles for insert to authenticated
+  with check (auth.uid() = user_id);
+create policy "maj perso" on public.bibli_public_profiles for update to authenticated
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Un profil n'est lisible que par soi-même et ses ami·e·s accepté·e·s
+create policy "lecture entre amis" on public.bibli_public_profiles for select to authenticated
+  using (
+    auth.uid() = user_id
+    or exists (
+      select 1 from public.bibli_friends f
+      where f.status = 'accepted'
+        and ((f.user_id = auth.uid() and f.friend_id = bibli_public_profiles.user_id)
+          or (f.friend_id = auth.uid() and f.user_id = bibli_public_profiles.user_id))
+    )
+  );
+
+-- Trouver un compte par son code ami exact, pour lui envoyer une demande
+create or replace function public.bibli_find_by_code(p_code text)
+returns table (user_id uuid, nom text)
+language sql stable security definer set search_path = '' as $$
+  select p.user_id, p.nom from public.bibli_public_profiles p
+  where p.code = p_code and auth.uid() is not null;
+$$;
+
+-- Nom et photo, seulement pour les comptes avec qui j'ai un lien : moi, demande ou amitié,
+-- commentaire sous un post que je peux voir
+create or replace function public.bibli_names(p_ids uuid[])
+returns table (user_id uuid, nom text, photo text)
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  me uuid := auth.uid();
+  linked uuid[];
+begin
+  linked := array(
+    select case when f.user_id = me then f.friend_id else f.user_id end
+    from public.bibli_friends f where me in (f.user_id, f.friend_id)
+  ) || me;
+  if to_regclass('public.bibli_comments') is not null then
+    linked := linked || array(
+      select c.user_id from public.bibli_comments c
+      join public.bibli_posts p on p.id = c.post_id
+      where c.user_id = any (p_ids) and (p.user_id = me or exists (
+        select 1 from public.bibli_friends f
+        where f.status = 'accepted'
+          and ((f.user_id = me and f.friend_id = p.user_id)
+            or (f.friend_id = me and f.user_id = p.user_id))
+      ))
+    );
+  end if;
+  return query
+    select p.user_id, p.nom, p.photo from public.bibli_public_profiles p
+    where p.user_id = any (p_ids) and p.user_id = any (linked);
+end $$;
+
+revoke execute on function public.bibli_find_by_code(text), public.bibli_names(uuid[]) from public, anon;
+grant execute on function public.bibli_find_by_code(text), public.bibli_names(uuid[]) to authenticated;
+
+commit;
+
+notify pgrst, 'reload schema';
+```
+
 ### Profil visible par tes ami·e·s
 
-Dès qu'un compte enregistre son Profil (ou synchronise), les sections cochées dans **Profil → Visible publiquement** (lecture en cours, statistiques, étagères, badges) sont envoyées. Cliquer sur la photo/le nom d'un·e ami·e affiche désormais son vrai profil, avec exactement ce qu'iel a choisi de montrer — plus seulement ses livres terminés.
+Dès qu'un compte enregistre son Profil (ou synchronise), les sections cochées dans **Profil → Visible par mes ami·e·s** (lecture en cours, statistiques, étagères, badges) sont envoyées. Cliquer sur la photo/le nom d'un·e ami·e affiche désormais son vrai profil, avec exactement ce qu'iel a choisi de montrer — plus seulement ses livres terminés.
 
 ### g) Garder la version précédente de chaque bibliothèque (recommandé)
 
@@ -410,8 +540,9 @@ where user_id = (select id from auth.users where email = 'toi@example.com')
 
 - **Où sont tes données** : sur ton appareil, et dans ta base Supabase dès que tu es connectée à ton compte. Ta bibliothèque complète n'est lisible que par ton compte (et par la personne qui administre le projet Supabase), même si l'URL de l'app est publique.
 - **Ce que les autres peuvent voir** :
-  - tes ami·e·s : tes livres terminés avec leur note, et tes posts ;
-  - n'importe qui, pas seulement tes ami·e·s : ton nom, ta photo et les sections cochées dans **Profil → Visible publiquement**, ainsi que les photos de tranches que tu prends (partagées avec la communauté) ;
+  - tes ami·e·s : tes livres terminés avec leur note, tes posts et les sections cochées dans **Profil → Visible par mes ami·e·s** ;
+  - une personne qui a ton code ami, qui échange une demande d'ami avec toi ou qui voit un post que tu as commenté : ton nom (et ta photo) ;
+  - n'importe qui : les photos de tranches que tu prends (partagées avec la communauté) ;
   - les photos sont hébergées à une adresse publique : quiconque a le lien peut les ouvrir.
 - **Services externes** : les recherches de livres passent par Google Books et Open Library (et Booknode pour les résumés) ; avec une clé Gemini, les photos analysées et tes dernières lectures notées sont envoyées à Google.
 - **Fais des sauvegardes** : ⚙️ → « Exporter mes données ». Le fichier JSON s'enregistre dans Fichiers. Tu peux le réimporter à tout moment.

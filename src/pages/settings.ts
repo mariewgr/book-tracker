@@ -155,7 +155,7 @@ export function renderProfileSections(){
   wrap.innerHTML=pfSectionsW.map((s,i)=>`<div class="sitem" data-i="${i}">
     <span class="drag">⠿</span>
     <span class="nm">${esc(PROFILE_SECTIONS[s.key])}</span>
-    <button type="button" class="smallbtn" onclick="pfToggleSection(${i})" title="${s.on?'Public — touche pour rendre privé':'Privé — touche pour rendre public'}">
+    <button type="button" class="smallbtn" onclick="pfToggleSection(${i})" title="${s.on?'Visible par mes ami·e·s — touche pour rendre privé':'Privé — touche pour partager avec mes ami·e·s'}">
       <span data-spr="${s.on?'unlock':'lock'}" data-spr-size="16"><svg class="icn"><use href="#i-${s.on?'unlock':'lock'}"/></svg></span>
     </button>
   </div>`).join('');
