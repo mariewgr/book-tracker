@@ -4,7 +4,7 @@ import {t} from '../core/i18n';
 import {coverEl,icSvg} from '../core/icons';
 import {setImgTarget} from '../core/images';
 import {db} from '../core/state';
-import {sbClient,sbUser} from '../core/supabase';
+import {cloudAction,sbClient,sbUser} from '../core/supabase';
 import {askConfirm,esc,toast,uid} from '../core/utils';
 import {avatarHTML,openFriendProfile} from './friends';
 import {bookMatch} from './library';
@@ -28,6 +28,7 @@ export async function renderFeed(){
     if(error)throw error;
     feedRows=data||[];
   }catch(e){
+    if(el.querySelector('.book'))return; /* rafraîchissement raté : on garde le fil déjà affiché */
     el.innerHTML='<div class="isbnmsg err">⚠️ Impossible de charger le fil — la table bibli_feed existe-t-elle ? (voir le script SQL fourni)</div>';
     return;
   }
@@ -63,6 +64,10 @@ export async function renderFeed(){
     ...feedRows.map(r=>({type:'book',date:r.date_fin||r.updated_at,data:r})),
     ...postRows.map(r=>({type:'post',date:r.created_at,data:r}))
   ].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  /* commentaires dépliés et en cours d'écriture : remis en place après le nouveau rendu */
+  const opened=[...el.querySelectorAll('[id^="comments-"]:not(.hidden)')].map(x=>x.id);
+  const drafts=[...el.querySelectorAll<HTMLInputElement>('[id^="cinput-"]')].filter(x=>x.value||x===document.activeElement)
+    .map(x=>({id:x.id,value:x.value,cursor:x===document.activeElement?x.selectionStart:-1}));
   el.innerHTML=items.map(it=>{
     if(it.type==='book'){
       const r=it.data,isMe=r.user_id===sbUser.id;
@@ -103,38 +108,40 @@ export async function renderFeed(){
       </div>
     </div>`;
   }).join('');
+  opened.forEach(id=>{const x=document.getElementById(id);if(x)x.classList.remove('hidden');});
+  drafts.forEach(({id,value,cursor})=>{
+    const x=document.getElementById(id) as HTMLInputElement;if(!x)return;
+    x.value=value;
+    if(cursor>=0){x.focus();x.setSelectionRange(cursor,cursor);}
+  });
 }
 export function toggleComments(postId){
   const el=document.getElementById('comments-'+postId);
   if(el)el.classList.toggle('hidden');
 }
 export async function addComment(postId){
-  const inp=document.getElementById('cinput-'+postId);
-  const texte=(inp&&inp.value||'').trim();
+  const input=()=>document.getElementById('cinput-'+postId) as HTMLInputElement;
+  const texte=input().value.trim();
   if(!texte)return;
-  const c=await sbClient();
-  if(!c||!sbUser)return;
-  try{
-    await c.from('bibli_comments').insert({post_id:postId,user_id:sbUser.id,texte});
-    if(inp)inp.value='';
-    renderFeed();
-  }catch(e){toast("⚠️ Impossible d'envoyer le commentaire");}
+  if(!await cloudAction(c=>c.from('bibli_comments').insert({post_id:postId,user_id:sbUser.id,texte}),
+    '⚠️ Commentaire non envoyé — vérifie ta connexion et réessaie'))return;
+  /* le fil a pu être redessiné pendant l'envoi : on vide le champ affiché maintenant */
+  const inp=input();
+  if(inp&&inp.value.trim()===texte)inp.value='';
+  renderFeed();
 }
 export async function toggleReaction(postId,emoji){
-  const c=await sbClient();
-  if(!c||!sbUser)return;
-  try{
-    const {data:existing}=await c.from('bibli_reactions').select('id').eq('post_id',postId).eq('user_id',sbUser.id).eq('emoji',emoji).maybeSingle();
-    if(existing)await c.from('bibli_reactions').delete().eq('id',existing.id);
-    else await c.from('bibli_reactions').insert({post_id:postId,user_id:sbUser.id,emoji});
-    renderFeed();
-  }catch(e){}
+  if(await cloudAction(async c=>{
+    const {data:existing,error}=await c.from('bibli_reactions').select('id').eq('post_id',postId).eq('user_id',sbUser.id).eq('emoji',emoji).maybeSingle();
+    if(error)return {error};
+    return existing?c.from('bibli_reactions').delete().eq('id',existing.id)
+      :c.from('bibli_reactions').insert({post_id:postId,user_id:sbUser.id,emoji});
+  },'⚠️ Réaction non enregistrée — vérifie ta connexion et réessaie'))renderFeed();
 }
 export function deletePost(id){
   askConfirm('Supprimer ce post ?',async()=>{
-    const c=await sbClient();if(!c)return;
-    await c.from('bibli_posts').delete().eq('id',id);
-    renderFeed();
+    if(await cloudAction(c=>c.from('bibli_posts').delete().eq('id',id),
+      '⚠️ Post non supprimé — vérifie ta connexion et réessaie'))renderFeed();
   },'Supprimer');
 }
 export let pcPhotos=[];

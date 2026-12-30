@@ -1,5 +1,6 @@
 /* Session Supabase, synchronisation cloud temps réel, auth. */
 import {t} from './i18n';
+import {copySharedImages} from './images';
 import {bootTab,tab} from './navigation';
 import {db,dbOwner,normalizeDb,resetDb,saveLocal,setDb,setSyncBase,snapshot,syncBase} from './state';
 import {mergeLibraries,sameLibrary} from './sync-merge';
@@ -58,6 +59,20 @@ export async function sbClient(){
   if(!window.supabase)await withTimeout(loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js'),8000);
   sb=window.supabase.createClient(sbCfg.url,sbCfg.key);
   return sb;
+}
+/* Exécute une action sur le cloud. Si elle échoue, ou si `run` demande les lignes touchées (.select)
+   et qu'il n'y en a aucune, affiche `failMsg` et renvoie false. supabase-js renvoie ses erreurs au
+   lieu de les lever : sans ce contrôle, un échec passerait inaperçu. */
+export async function cloudAction(run,failMsg){
+  try{
+    const c=await sbClient();
+    if(c&&sbUser){
+      const {data,error}=await run(c);
+      if(!error&&!(data&&!data.length))return true;
+    }
+  }catch(e){}
+  toast(failMsg);
+  return false;
 }
 /* ---------- Hors ligne : bascule automatique sur les données locales ---------- */
 export function setOfflineBadge(on){
@@ -228,6 +243,7 @@ export async function startCloud(){
     if(!sbUser||sbUser.id!==uid)return;
     subscribeRealtime();
     refreshPublicProfile();
+    copySharedImages();
     setSyncStatus('✅ Connectée ('+(sbUser.email||'')+') — sync temps réel active');
   }catch(e){setSyncStatus('⚠️ Erreur BDD — la table « bibli » est-elle créée ? (voir guide §3)');}
   finally{if(startingFor===uid)startingFor=null;}
@@ -252,7 +268,16 @@ function subscribeRealtime(){
     .subscribe();
 }
 export let renderFeedTimer=null;
-export function scheduleRenderFeed(){clearTimeout(renderFeedTimer);renderFeedTimer=setTimeout(()=>{if(tab==='feed')renderFeed();},400);}
+export function scheduleRenderFeed(){
+  clearTimeout(renderFeedTimer);
+  renderFeedTimer=setTimeout(()=>{
+    if(tab!=='feed')return;
+    /* commentaire en cours de frappe : redessiner fermerait le clavier, on attend la fin de la saisie */
+    const el=document.activeElement;
+    if(el&&el.id.startsWith('cinput-'))el.addEventListener('blur',scheduleRenderFeed,{once:true});
+    else renderFeed();
+  },400);
+}
 export let syncTimer=null;
 export function scheduleSync(){
   if(!sbUser)return;

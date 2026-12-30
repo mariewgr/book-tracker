@@ -7,7 +7,7 @@ import {closeModals,confetti,esc,toast,uid} from '../core/utils';
 import {render} from '../main';
 import {syncFeedForBook} from './feed';
 import {ficheMsgSet,isbnClean,isbnMsg,searchMsg} from './isbn-scan';
-import {logSession} from './quick-update';
+import {logProgress} from './quick-update';
 import {sagaNames} from './sagas';
 import {newShelf} from './shelves';
 
@@ -136,7 +136,7 @@ export function openEdit(id){
   document.getElementById('f_avis').value=b.avis||'';
   /* un livre repris peut encore porter la date de fin de la lecture précédente */
   document.getElementById('f_dateFin').value=((b.statut==='done'||b.statut==='dnf')&&b.dateFin)||localToday();
-  const noD=b.statut==='done'&&!b.dateFin;
+  const noD=(b.statut==='done'||b.statut==='dnf')&&!b.dateFin;
   document.getElementById('f_noDate').checked=noD;
   document.getElementById('f_dateFin').disabled=noD;
   document.getElementById('f_prog').value=b.progression||0;
@@ -196,16 +196,16 @@ export function saveBook(){
     dateFin:((statut==='done'||statut==='dnf')&&!document.getElementById('f_noDate').checked)?document.getElementById('f_dateFin').value:'',
     dateAjout:editId?(db.books.find(x=>x.id===editId)||{}).dateAjout||Date.now():Date.now(),
   };
-  /* Journal : pages lues aujourd'hui = différence avec l'état précédent */
-  const old=editId?db.books.find(x=>x.id===editId):null;
-  const readOf=x=>!x?0:(x.statut==='done'?(x.pages||0):(fmt(x)==='papier'?(x.pageActuelle||0):Math.round((x.progression||0)/100*(x.pages||0))));
-  const newRead=statut==='done'?pages:(format==='papier'?pageActuelle:Math.round(progression/100*pages));
-  const today=localToday();
-  let delta=0;
-  if(old)delta=newRead-readOf(old);
-  else if(statut==='reading')delta=newRead;
-  else if(statut==='done'&&b.dateFin===today)delta=pages;
-  if(delta>0)logSession(b.id,titre,delta,today);
+  /* Journal : pages lues = différence avec l'état précédent. Les deux sont calculés avec le nombre de
+     pages saisi maintenant : le renseigner ou le corriger n'est pas de la lecture. */
+  const readOf=x=>x.statut==='done'?pages:(fmt(x)==='papier'?(x.pageActuelle||0):Math.round((x.progression||0)/100*pages));
+  const today=localToday(),closed=statut==='done'||statut==='dnf';
+  const started=!!prev&&prev.statut!=='tbr';
+  const delta=readOf(b)-(prev?readOf(prev):0);
+  if(delta<0)logProgress(b,delta,today,started&&prev.statut!=='done'&&statut!=='done'&&statut!=='tbr'&&fmt(prev)===format);
+  /* livre fini : ses pages comptent le jour de la fin de lecture ; ajouté après coup (jamais suivi
+     ici, ou sans date), on ne sait pas quand elles ont été lues */
+  else if(!closed||b.dateFin===today||(started&&b.dateFin))logProgress(b,delta,closed?b.dateFin:today,false);
   if(statut==='done'&&(!prev||prev.statut!=='done'))confetti();
   if(editId)db.books=db.books.map(x=>x.id===editId?b:x);else db.books.push(b);
   save();closeModals();render();

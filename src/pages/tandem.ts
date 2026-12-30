@@ -10,7 +10,7 @@ import {askConfirm,closeModals,confetti,esc,toast,uid} from '../core/utils';
 import {render} from '../main';
 import {syncFeedForBook} from './feed';
 import {gemKey,gemVision} from './isbn-scan';
-import {logSession} from './quick-update';
+import {logProgress} from './quick-update';
 
 const COLORS=['var(--txt)','var(--green)','var(--accent2)','var(--gold)'];
 const colOf=k=>COLORS[k%COLORS.length];
@@ -58,12 +58,15 @@ export function tandemActiveBookIds(){
   return ids;
 }
 /* Applique un % (et éventuellement la page exacte, en papier) à un livre : passe « À lire » en « En cours »,
-   « Terminé » à 100 %, et ajoute au journal les pages lues en plus. */
-export function setBookProgress(b,pct,page,date){
+   « Terminé » à 100 %, et ajoute au journal les pages lues en plus. `correction` : si l'avancement
+   recule, c'est que la valeur précédente était fausse (voir logProgress). */
+export function setBookProgress(b,pct,page,date,correction){
   pct=Math.max(0,Math.min(100,Math.round(+pct)||0));
   const paper=fmt(b)==='papier';
   const readOf=x=>x.statut==='done'?(x.pages||0):(paper?(x.pageActuelle||0):Math.round((x.progression||0)/100*(x.pages||0)));
   const oldRead=readOf(b),oldStatut=b.statut;
+  /* un livre terminé un autre jour qui repart de plus bas est une relecture, pas une correction */
+  if(!b.pages||(oldStatut==='done'&&b.dateFin!==date))correction=false;
   if(pct>=100){
     b.statut='done';b.progression=100;b.pageActuelle=b.pages||0;
     if(oldStatut!=='done'||!b.dateFin)b.dateFin=date;
@@ -74,13 +77,12 @@ export function setBookProgress(b,pct,page,date){
     b.progression=pct;
     if(paper)b.pageActuelle=page!=null?Math.min(Math.max(0,+page||0),b.pages||Infinity):Math.round(pct/100*(b.pages||0));
   }
-  const delta=readOf(b)-oldRead;
-  if(delta>0)logSession(b.id,b.titre,delta,date);
+  logProgress(b,readOf(b)-oldRead,date,correction);
   if(b.statut!==oldStatut)syncFeedForBook(b);
 }
 /* Chapitres lus → % de chaque livre lié */
-function syncBooksFromGuide(g){
-  linked(g).forEach((b,k)=>{if(b)setBookProgress(b,bookPct(g,k,g.pos),null,localToday());});
+function syncBooksFromGuide(g,back){
+  linked(g).forEach((b,k)=>{if(b)setBookProgress(b,bookPct(g,k,g.pos),null,localToday(),back);});
 }
 
 export function openTandem(id){
@@ -137,7 +139,7 @@ export function tandemTick(id,i){
   const g=db.tandems.find(x=>x.id===id);if(!g)return;
   const was=g.pos;
   g.pos=i<g.pos?i:i+1;
-  syncBooksFromGuide(g);
+  syncBooksFromGuide(g,g.pos<was);
   save();
   renderTandem();
   if(g.pos===g.steps.length&&was<g.pos){confetti();toast('Guide terminé 🎉');}
@@ -329,7 +331,7 @@ export function saveTandemQuick(){
   linked(g).forEach((b,k)=>{
     const f=document.getElementById('tq_f'+k);if(!b||!f)return;
     const v=Math.max(0,+f.value||0);
-    if(tqUnit(b))setBookProgress(b,v/b.pages*100,v,date);else setBookProgress(b,v,null,date);
+    if(tqUnit(b))setBookProgress(b,v/b.pages*100,v,date,true);else setBookProgress(b,v,null,date,true);
   });
   save();closeModals();render();
   if(g.pos===g.steps.length)toast('Guide terminé 🎉');

@@ -2,7 +2,7 @@
 import {t} from '../core/i18n';
 import {icSvg} from '../core/icons';
 import {db,save} from '../core/state';
-import {sbClient,sbUser} from '../core/supabase';
+import {cloudAction,sbClient,sbUser} from '../core/supabase';
 import {askConfirm,esc,toast,uid} from '../core/utils';
 import {renderFeed} from './feed';
 import {cleanSections,sectionData,sectionHTML} from './profile-visitor';
@@ -151,25 +151,21 @@ export async function sendFriendRequest(){
   }catch(e){msg.className='isbnmsg err';msg.textContent='Erreur réseau — réessaie.';}
 }
 export async function acceptFriendRequest(id){
-  const c=await sbClient();if(!c)return;
-  await c.from('bibli_friends').update({status:'accepted'}).eq('id',id);
+  if(await cloudAction(c=>c.from('bibli_friends').update({status:'accepted'}).eq('id',id).select('id'),
+    '⚠️ Demande non acceptée — elle a peut-être été annulée, sinon réessaie'))toast('Ami·e ajouté·e ✅');
   renderFriends();
-  toast('Ami·e ajouté·e ✅');
 }
 export async function declineFriendRequest(id){
-  const c=await sbClient();if(!c)return;
-  await c.from('bibli_friends').delete().eq('id',id);
+  await cloudAction(c=>c.from('bibli_friends').delete().eq('id',id),'⚠️ Demande non refusée — vérifie ta connexion et réessaie');
   renderFriends();
 }
 export async function cancelFriendRequest(id){
-  const c=await sbClient();if(!c)return;
-  await c.from('bibli_friends').delete().eq('id',id);
+  await cloudAction(c=>c.from('bibli_friends').delete().eq('id',id),'⚠️ Demande non annulée — vérifie ta connexion et réessaie');
   renderFriends();
 }
 export function removeFriend(id){
   askConfirm("Retirer cet·te ami·e ? Ses livres terminés n'apparaîtront plus dans ton fil.",async()=>{
-    const c=await sbClient();if(!c)return;
-    await c.from('bibli_friends').delete().eq('id',id);
+    await cloudAction(c=>c.from('bibli_friends').delete().eq('id',id),'⚠️ Ami·e non retiré·e — vérifie ta connexion et réessaie');
     renderFriends();
   },'Retirer');
 }

@@ -1,6 +1,6 @@
 /* Recherche de tranches en ligne, tranches communautaires, caméra tranche. */
 import {t} from '../core/i18n';
-import {formImgs,uploadImage} from '../core/images';
+import {cacheExternalImage,formImgs,uploadImage} from '../core/images';
 import {db,save} from '../core/state';
 import {sbClient,sbUser} from '../core/supabase';
 import {esc,toast} from '../core/utils';
@@ -68,7 +68,7 @@ export function chooseSpine(url){
     if(m){m.textContent='✅ Tranche choisie en ligne';m.className='isbnmsg ok';}
   }else{
     const b=db.books.find(x=>x.id===sfTarget.id);
-    if(b){b.spine=url;save();render();openInfo(b.id);}
+    if(b){b.spine=url;save();render();openInfo(b.id);cacheExternalImage(b.id,'spine');}
   }
   document.getElementById('spineFindModal').classList.remove('open');
   toast('Tranche enregistrée ✅');

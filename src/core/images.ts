@@ -6,13 +6,32 @@ import {toast} from './utils';
 import {render} from '../main';
 import {openInfo} from '../pages/book-info';
 import {pcPhotos,renderPcPhotos} from '../pages/feed';
+import {syncPublicProfile} from '../pages/friends';
 import {contributeSpine,currentBookMeta,openSpineCam} from '../pages/spine-tools';
 
-export function cleanupOldImage(oldUrl,newUrl){
-  if(!oldUrl||oldUrl===newUrl)return;
-  const m=oldUrl.match(/\/storage\/v1\/object\/public\/bibli\/(.+)$/);
-  if(!m)return;
-  sbClient().then(c=>{if(c)c.storage.from('bibli').remove([m[1]]).catch(()=>{});}).catch(()=>{});
+const BUCKET='/storage/v1/object/public/bibli/';
+/* Supprime du storage une image remplacée, sauf si elle sert encore ailleurs. Best-effort : en cas de
+   doute (réseau…), le fichier est gardé. */
+export async function cleanupOldImage(oldUrl,newUrl){
+  const path=(oldUrl||'').split(BUCKET)[1];
+  if(!path||oldUrl===newUrl||!sbUser||!path.startsWith(sbUser.id+'/'))return;
+  /* table optionnelle jamais créée (voir guide) : rien ne peut y utiliser l'image */
+  const failed=e=>e&&!['42P01','PGRST205'].includes(e.code);
+  try{
+    const c=await sbClient();
+    if(!c||!sbUser||db.books.some(b=>b.couverture===oldUrl||b.spine===oldUrl))return;
+    /* tranche partagée avec la communauté, ou couverture d'un livre cité dans un post */
+    const uses=await Promise.all([
+      c.from('bibli_spines').select('id').eq('url',oldUrl).limit(1),
+      c.from('bibli_posts').select('id').eq('book_couverture',oldUrl).limit(1)
+    ]);
+    if(uses.some(({data,error})=>failed(error)||(data&&data.length)))return;
+    /* fil et profil public : passent d'abord à la nouvelle image */
+    const {error}=await c.from('bibli_feed').update({couverture:newUrl||''}).eq('user_id',sbUser.id).eq('couverture',oldUrl);
+    if(failed(error))return;
+    await syncPublicProfile();
+    await c.storage.from('bibli').remove([path]);
+  }catch(e){}
 }
 /* Photos → Supabase Storage (sync légère) ; repli base64 locale hors connexion */
 export async function uploadImage(dataUrl,name){
@@ -51,7 +70,9 @@ export async function uploadFile(blob,name,contentType){
    acceptée par Supabase et faire échouer silencieusement la sync (livres "qui ne remontent pas"). */
 export function needsCaching(url){
   if(!url)return false;
-  if(url.includes('/storage/v1/object/public/bibli/'))return false;
+  /* image d'un autre compte (livre repris chez un·e ami·e, tranche de la communauté) : à copier aussi,
+     elle disparaîtrait le jour où cette personne la remplace */
+  if(url.includes(BUCKET))return !!sbUser&&!url.includes(BUCKET+sbUser.id+'/');
   return /^https?:\/\//.test(url)||/^data:image\//.test(url);
 }
 export async function cacheExternalImage(bookId,field){
@@ -71,6 +92,7 @@ export async function cacheExternalImage(bookId,field){
     c.getContext('2d').drawImage(img,0,0,c.width,c.height);
     URL.revokeObjectURL(objUrl);
     const stored=await uploadImage(c.toDataURL('image/jpeg',0.72),'book-'+field);
+    if(url.includes(BUCKET)&&!stored.includes(BUCKET))return; /* envoi raté : le lien actuel marche encore */
     const cur=db.books.find(x=>x.id===bookId);
     if(cur&&cur[field]===url){
       cur[field]=stored;
@@ -79,6 +101,14 @@ export async function cacheExternalImage(bookId,field){
   }catch(e){}
 }
 export function cacheExternalCover(bookId){return cacheExternalImage(bookId,'couverture');}
+/* Une fois par lancement : copie les images d'autres comptes déjà présentes dans la bibliothèque */
+let sharedCopied=false;
+export async function copySharedImages(){
+  if(sharedCopied)return;
+  sharedCopied=true;
+  for(const b of [...db.books])for(const f of ['couverture','spine'])
+    if((b[f]||'').includes(BUCKET))await cacheExternalImage(b.id,f);
+}
 export let imgTarget=null,formImgs={couverture:'',spine:''};
 export function resetFormImgs(){
   formImgs={couverture:'',spine:''};

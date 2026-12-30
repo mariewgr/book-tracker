@@ -408,10 +408,15 @@ where user_id = (select id from auth.users where email = 'toi@example.com')
 
 ## 4. À savoir
 
-- **Tes données restent sur ton téléphone** (rien n'est envoyé en ligne). Personne d'autre ne voit tes livres, même si l'URL est publique.
+- **Où sont tes données** : sur ton appareil, et dans ta base Supabase dès que tu es connectée à ton compte. Ta bibliothèque complète n'est lisible que par ton compte (et par la personne qui administre le projet Supabase), même si l'URL de l'app est publique.
+- **Ce que les autres peuvent voir** :
+  - tes ami·e·s : tes livres terminés avec leur note, et tes posts ;
+  - n'importe qui, pas seulement tes ami·e·s : ton nom, ta photo et les sections cochées dans **Profil → Visible publiquement**, ainsi que les photos de tranches que tu prends (partagées avec la communauté) ;
+  - les photos sont hébergées à une adresse publique : quiconque a le lien peut les ouvrir.
+- **Services externes** : les recherches de livres passent par Google Books et Open Library (et Booknode pour les résumés) ; avec une clé Gemini, les photos analysées et tes dernières lectures notées sont envoyées à Google.
 - **Fais des sauvegardes** : ⚙️ → « Exporter mes données ». Le fichier JSON s'enregistre dans Fichiers. Tu peux le réimporter à tout moment.
 - Important : ouvre l'app depuis le raccourci régulièrement. Si tu supprimes le raccourci ou effaces les données Safari, les données locales peuvent être perdues — d'où les sauvegardes.
-- **Pour modifier l'app plus tard** : remplace `index.html` dans ton dépôt GitHub (Upload files → même nom → Commit).
+- **Pour modifier l'app plus tard** : `git push` sur `main`, la nouvelle version est publiée automatiquement (voir §1 et §7).
 
 ## 5. Analyse de fiches de lecture (IA, optionnel)
 

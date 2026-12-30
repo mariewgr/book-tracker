@@ -52,14 +52,26 @@ export function saveQuick(finish){
     confetti();
   }
   const newRead=b.statut==='done'?(b.pages||0):(paper?(b.pageActuelle||0):Math.round(b.progression/100*(b.pages||0)));
-  if(newRead-oldRead>0)logSession(b.id,b.titre,newRead-oldRead,today);
+  logProgress(b,newRead-oldRead,today,!finish);
   save();closeModals();render();
   syncFeedForBook(b);
   if(finish&&b.statut==='done')setTimeout(()=>openEdit(b.id),150); /* pour noter + laisser un avis */
 }
-export function logSession(bookId,titre,pages,date){
-  const s=db.sessions.find(x=>x.date===date&&x.bookId===bookId);
-  if(s)s.pages+=pages;else db.sessions.push({id:uid(),date,bookId,titre,pages});
+/* Journal : `delta` pages lues en plus le `date`. Négatif avec `correction` : la page saisie avant
+   était trop haute, les pages en trop sont retirées des dernières entrées de ce livre. Sans
+   `correction` (livre recommencé…), les pages déjà lues restent dans le journal. */
+export function logProgress(b,delta,date,correction){
+  if(delta>0){
+    const s=db.sessions.find(x=>x.date===date&&x.bookId===b.id);
+    if(s)s.pages+=delta;else db.sessions.push({id:uid(),date,bookId:b.id,titre:b.titre,pages:delta});
+  }else if(delta<0&&correction){
+    let extra=-delta;
+    db.sessions.filter(s=>s.bookId===b.id).sort((x,y)=>y.date.localeCompare(x.date)).forEach(s=>{
+      const cut=Math.min(extra,s.pages);
+      s.pages-=cut;extra-=cut;
+    });
+    db.sessions=db.sessions.filter(s=>s.bookId!==b.id||s.pages>0);
+  }
 }
 /* Changer le statut directement depuis la fiche du livre (pas besoin d'ouvrir Modifier).
    Reprend les mêmes effets de bord que saveQuick()/saveBook() pour rester cohérent : date de
@@ -90,7 +102,7 @@ function applyStatut(b,statut){
     if(wasDone||statut==='tbr'){b.progression=0;b.pageActuelle=0;}
   }
   const newRead=readOf(b);
-  if(newRead-oldRead>0)logSession(b.id,b.titre,newRead-oldRead,today);
+  logProgress(b,newRead-oldRead,today,false);
   save();openInfo(b.id);
   syncFeedForBook(b);
 }
