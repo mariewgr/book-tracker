@@ -8,8 +8,8 @@ import {initAuth,legacyOwner,sbLogout} from './core/supabase';
 import {closeModals,dlgAct,esc} from './core/utils';
 import {handleAuthSubmit,handleForgotPassword,handleResetPassword,signInWithOAuth,toggleAuthMode} from './pages/auth';
 import {exportData,importData} from './pages/backup';
-import {openAdd,pickSaga,renderStars,sagaSuggest,saveBook,segPick,setProg,setSmut,setStarVal,setSub,toggleStatutFields,updateParutionMsg} from './pages/book-form';
-import {addCitation,delCitation,ocrCitation,onQuotePicked,openInfo,rereadBook} from './pages/book-info';
+import {openAdd,pickSaga,renderStars,sagaSuggest,saveBook,segPick,setProg,setSmut,setStarVal,setSub,toggleStatutFields,updateDupMsg,updateParutionMsg} from './pages/book-form';
+import {addCitation,delCitation,ocrCitation,onQuotePicked,openInfo} from './pages/book-info';
 import {choosePileAvatar,openPileAvatarPicker,renderDefi,toggleDefiScope} from './pages/defi';
 import {discLoad,discSwipe,renderDisc} from './pages/discover';
 import {addComment,backfillFeed,clearPcBook,closePostCompose,deletePost,openPostCompose,pcPickBook,pickPostPhoto,renderFeed,removePcPhoto,renderPcBookChip,renderPcBookResults,submitPost,toggleComments,toggleReaction} from './pages/feed';
@@ -18,11 +18,12 @@ import {acceptFriendRequest,cancelFriendRequest,closeFriendProfile,copyFriendCod
 import {editObjectif,goPal,renderHome} from './pages/home';
 import {applySearch,closeScanner,lookupISBN,onFichePicked,openScanner,pickFiche,searchOnline} from './pages/isbn-scan';
 import {calMove,deleteSession,renderCal,selectCalDay} from './pages/journal';
-import {renderLib,setLibFilter,setLibViewMode} from './pages/library';
+import {renderLib,setLibFilter,setLibSort,setLibViewMode} from './pages/library';
 import {addLibDeco,addLibDivider,libRemoveAt,libSlotTap,openLibEdit,renderLibEditViz,saveLibLayout} from './pages/library-shelf-editor';
 import {addBookFromPreview,closeBookPreview,closeProfileVisitor,openBookPreview,openProfileVisitor} from './pages/profile-visitor';
 import {deleteBook,openQuick,quickSetStatut,saveQuick} from './pages/quick-update';
 import {rankAdd,rankMove,rankRemove,renderRank,renderRankAdd} from './pages/ranking';
+import {closeReading,deleteReading,openReading,saveReading,setReadingStar} from './pages/reading';
 import {renderSagas} from './pages/sagas';
 import {closeTandem,deleteTandem,onTandemPicked,openTandem,openTandemForm,openTandemQuick,pickTandemPhoto,renderTandem,saveTandem,saveTandemQuick,setTandemLink,tandemLinksRefresh,tandemQuickTick,tandemSearch,tandemTick} from './pages/tandem';
 import {applyTheme,backfillSynopsis,onProfilePhotoPicked,openProfile,openSettings,pfToggleSection,pickProfilePhoto,saveProfile,saveSettings} from './pages/settings';
@@ -69,7 +70,7 @@ export async function loadLocalData(uid){
        (Bug réel rencontré : voir commit "Normalize FR/EN..." puis son correctif.) */
     if(d&&d.books){
       setDb(normalizeDb(d));
-      if(base)setSyncBase(base.at,base.data);else setSyncBase(null,snapshot(db));
+      if(base)setSyncBase(base.at,normalizeDb(base.data));else setSyncBase(null,snapshot(db));
     }
   }catch(e){}
 }
@@ -253,7 +254,7 @@ Object.assign(window,{closeTandem,deleteTandem,onTandemPicked,openTandem,openTan
 window.renderShelfAdd=renderShelfAdd;
 window.renderShelfEditViz=renderShelfEditViz;
 window.renderStars=renderStars;
-window.rereadBook=rereadBook;
+Object.assign(window,{closeReading,deleteReading,openReading,saveReading,setLibSort,setReadingStar,updateDupMsg});
 window.reRognerBookImage=reRognerBookImage;
 window.reRognerField=reRognerField;
 window.sagaSuggest=sagaSuggest;

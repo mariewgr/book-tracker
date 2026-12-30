@@ -1,5 +1,6 @@
 /* Mise à jour rapide de l'avancement + changement de statut rapide. */
 import {fmt,localToday} from '../core/book-utils';
+import {archived} from '../core/readings';
 import {db,save} from '../core/state';
 import {askConfirm,closeModals,confetti,inputEl,uid} from '../core/utils';
 import {render} from '../main';
@@ -81,7 +82,7 @@ export function logProgress(b,delta,date,correction){
 export function quickSetStatut(id,statut){
   const b=db.books.find(x=>x.id===id);if(!b||b.statut===statut)return;
   if(b.statut==='done'&&(statut==='reading'||statut==='tbr'))
-    askConfirm('Ce livre est terminé. Le reprendre ? Ta note et ton avis sont gardés, mais l\'avancement repart à 0 et la date de fin est effacée.',()=>applyStatut(b,statut),'Reprendre ce livre');
+    askConfirm('Ce livre est terminé. Le reprendre ? Cette lecture (date et note) est gardée dans l\'historique du livre, et l\'avancement repart à 0.',()=>applyStatut(b,statut),'Reprendre ce livre');
   else applyStatut(b,statut);
 }
 function applyStatut(b,statut){
@@ -90,6 +91,7 @@ function applyStatut(b,statut){
   const readOf=x=>x.statut==='done'?(x.pages||0):(paper?(x.pageActuelle||0):Math.round((x.progression||0)/100*(x.pages||0)));
   const oldRead=readOf(b);
   const wasDone=b.statut==='done',wasOpen=!wasDone&&b.statut!=='dnf';
+  if(wasDone&&statut!=='dnf')b.lectures=archived(b);
   b.statut=statut;
   if(statut==='done'){
     b.progression=100;b.pageActuelle=b.pages||0;

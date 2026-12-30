@@ -2,6 +2,7 @@
 import {fmt,fmtDateFr,isUpcoming,localDay} from '../core/book-utils';
 import {coverEl,icSvg} from '../core/icons';
 import {switchTab} from '../core/navigation';
+import {isRead,readingsIn} from '../core/readings';
 import {db,save} from '../core/state';
 import {askText,esc} from '../core/utils';
 import {render} from '../main';
@@ -33,7 +34,7 @@ export function renderHome(){
   const inTandem=tandemActiveBookIds();
   const reading=readingAll.filter(b=>!inTandem.has(b.id)).sort((a,b)=>(b.dateAjout||0)-(a.dateAjout||0));
   const year=String(new Date().getFullYear());
-  const doneY=db.books.filter(b=>b.statut==='done'&&b.dateFin&&b.dateFin.startsWith(year)).length;
+  const doneY=db.books.reduce((n,b)=>n+readingsIn(b,year).length,0);
   const tbr=db.books.filter(b=>b.statut==='tbr'&&!isUpcoming(b)&&!inTandem.has(b.id)).sort((a,b)=>(a.dateAjout||0)-(b.dateAjout||0));
   const streak=calcStreak();
   const obj=db.settings.objectif||0;
@@ -75,7 +76,7 @@ export function renderHome(){
         ${coverEl(b.couverture,'')}<span class="nm">${esc(b.titre)}</span><span class="sub">${esc(b.auteur)||''}</span>
       </div>`).join('')}</div>`;
   }
-  const coups=db.books.filter(b=>b.statut==='done'&&b.note>=5);
+  const coups=db.books.filter(b=>isRead(b)&&b.note>=5);
   if(coups.length){
     out+=`<h2>${icSvg('heart')} Coups de cœur</h2>
       <div class="hscroll">${coups.map(b=>`<div class="hcard" style="cursor:pointer" onclick="openInfo('${b.id}')">

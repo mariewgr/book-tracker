@@ -6,10 +6,11 @@ Application web de suivi de lecture, pensée pour iPhone (plein écran depuis l'
 
 ### Bibliothèque
 - Livres avec statuts **À lire / En cours / Terminé**, format **papier / numérique / audio**, genre, langue, pages, épaisseur, ISBN, couverture et image de tranche.
-- Ajout d'un livre par **recherche en ligne** (titre/auteur), par **ISBN** saisi, par **scan du code-barres** (caméra), ou par **photo d'une fiche de lecture manuscrite** analysée par IA (clé Gemini requise, voir plus bas).
+- Ajout d'un livre par **recherche en ligne** (titre/auteur), par **ISBN** saisi, par **scan du code-barres** (caméra), ou par **photo d'une fiche de lecture manuscrite** analysée par IA (clé Gemini requise, voir plus bas). Un livre **déjà présent** est signalé dès le scan ou la saisie du titre.
 - Suivi de l'avancement adapté au format : **page actuelle** pour le papier, **%** pour le numérique et l'audio. Bouton de mise à jour rapide sur la fiche, passage automatique en « Terminé » à 100 %.
 - Fiche de lecture complète pour les livres terminés : note globale ★, **9 notes détaillées** (écriture, histoire, personnages, tension, tristesse, romance, drôle, facile à lire, fin), FMC/MMC, tropes, Recommander 👍/👎, Smut 🌶, résumé, la fin (repliée derrière un avertissement spoilers), commentaires, date de fin (ou « lu il y a longtemps » sans date).
-- Recherche par **titre, auteur ou saga**, filtres par statut, genre et saga.
+- **Relectures** : chaque lecture garde sa date et sa note, et compte dans l'objectif, le journal, les stats et le récap de l'année.
+- Recherche par **titre, auteur ou saga**, filtres par statut, genre et saga, **tri** par date d'ajout, titre, auteur, note, pages ou date de fin.
 - Images de couverture/tranche par URL, **photothèque ou photo** (compressées automatiquement).
 
 ### Étagères virtuelles

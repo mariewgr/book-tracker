@@ -216,6 +216,8 @@ export async function submitPost(){
 }
 /* Renvoie true si le fil est à jour pour ce livre */
 export async function syncFeedForBook(b){
+  /* en cours de relecture : la lecture précédente reste dans le fil */
+  if(b.statut!=='done'&&b.lectures&&b.lectures.length)return true;
   try{
     const c=await sbClient();
     if(!c||!sbUser)return false;

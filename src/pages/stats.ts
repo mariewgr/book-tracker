@@ -1,6 +1,7 @@
 /* Statistiques + récap annuel. */
 import {FMT,fmt,isUpcoming,localDay,thickness} from '../core/book-utils';
 import {t} from '../core/i18n';
+import {isRead,readings,readingsIn} from '../core/readings';
 import {db} from '../core/state';
 import {esc,toast} from '../core/utils';
 
@@ -27,7 +28,8 @@ export function bars(counts:Record<string,number>,total){
     <div class="track"><div class="fill" style="width:${v/total*100}%"></div></div></div>`).join('');
 }
 export function renderStats(){
-  const done=db.books.filter(b=>b.statut==='done');
+  const done=db.books.filter(isRead);
+  const rereads=done.reduce((n,b)=>n+readings(b).length-1,0);
   const pages=done.reduce((s,b)=>s+(b.pages||0),0);
   const noted=done.filter(b=>b.note>0);
   const avg=noted.length?(noted.reduce((s,b)=>s+b.note,0)/noted.length).toFixed(1):'—';
@@ -36,9 +38,10 @@ export function renderStats(){
     <div class="stat"><div class="n">${done.length}</div><div class="l">Livres terminés (total)</div></div>
     <div class="stat"><div class="n">${pages.toLocaleString('fr-FR')}</div><div class="l">Pages des livres terminés</div></div>
     <div class="stat"><div class="n">${db.books.filter(b=>b.statut==='tbr'&&!isUpcoming(b)).length}</div><div class="l">À lire (PAL)</div></div>
-    <div class="stat"><div class="n">${avg} ★</div><div class="l">Note moyenne donnée</div></div>`;
+    <div class="stat"><div class="n">${avg} ★</div><div class="l">Note moyenne donnée</div></div>
+    ${rereads?`<div class="stat"><div class="n">${rereads}</div><div class="l">Relectures</div></div>`:''}`;
   /* Stats pages : moyennes par livre et par période de lecture */
-  const doneYear=done.filter(b=>b.dateFin&&b.dateFin.startsWith(String(y)));
+  const doneYear=done.filter(b=>readingsIn(b,y).length);
   const avgPagesYear=doneYear.length?Math.round(doneYear.reduce((s,b)=>s+(b.pages||0),0)/doneYear.length):0;
   const allWithPages=db.books.filter(b=>b.pages>0);
   const avgPagesAll=allWithPages.length?Math.round(allWithPages.reduce((s,b)=>s+b.pages,0)/allWithPages.length):0;
@@ -69,7 +72,7 @@ export function renderStats(){
   const p30=db.sessions.filter(s=>s.date>=cut).reduce((t,s)=>t+s.pages,0);
   const cum=yr=>{
     const m=Array(12).fill(0);
-    db.books.forEach(b=>{if(b.statut==='done'&&b.dateFin&&+b.dateFin.slice(0,4)===yr)m[+b.dateFin.slice(5,7)-1]++;});
+    db.books.forEach(b=>readingsIn(b,yr).forEach(r=>{m[+r.fin.slice(5,7)-1]++;}));
     let c=0;return m.map(v=>c+=v);
   };
   const a=cum(y),pr=cum(y-1);
@@ -88,7 +91,8 @@ export function renderStats(){
 /* Récap annuel partageable (image) */
 export function genRecap(){
   const y=new Date().getFullYear();
-  const done=db.books.filter(b=>b.statut==='done'&&b.dateFin&&b.dateFin.startsWith(String(y)));
+  /* une entrée par lecture : un livre relu dans l'année compte deux fois, avec la note de chaque lecture */
+  const done=db.books.flatMap(b=>readingsIn(b,y).map(r=>({...b,note:r.note})));
   if(!done.length){toast('Aucun livre terminé en '+y+' pour l\'instant 😉');return;}
   const pages=done.reduce((t,b)=>t+(b.pages||0),0);
   const top=(fn)=>{const c:Record<string,number>={};done.forEach(b=>{const k=fn(b);if(k)c[k]=(c[k]||0)+1;});return Object.entries(c).sort((a,b)=>b[1]-a[1])[0];};

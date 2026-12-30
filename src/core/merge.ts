@@ -17,6 +17,25 @@ function updateFields(cur,inc,skip=[]){
   });
 }
 
+/* Chiffres qui identifient l'édition, communs à l'ISBN-10 et à l'ISBN-13 du même livre */
+function isbnCore(b){
+  const s=String(b.isbn||'').replace(/[^0-9Xx]/g,'');
+  return s.length===10?s.slice(0,9):(s.length===13&&s.startsWith('978')?s.slice(3,12):s);
+}
+const sameIsbn=(x,b)=>!!isbnCore(b)&&isbnCore(x)===isbnCore(b);
+const sameTitle=(x,b)=>!!norm(b.titre)&&norm(x.titre)===norm(b.titre)&&
+  (!x.tome||!b.tome||String(x.tome)===String(b.tome));
+
+/* Livre qui semble être le même que `b`, pour prévenir avant un ajout. Plus large que matchBooks() :
+   un auteur absent, ou écrit autrement (« Maas, Sarah J. »), n'empêche pas de reconnaître le titre. */
+export function findDuplicate(books,b){
+  const words=x=>norm(x.auteur).split(' ').filter(w=>w.length>2),author=words(b);
+  return books.find(x=>sameIsbn(x,b))||books.find(x=>{
+    const w=words(x);
+    return sameTitle(x,b)&&(!author.length||!w.length||w.some(v=>author.includes(v)));
+  });
+}
+
 /* Associe chaque livre de la sauvegarde à un livre actuel : même identifiant, sinon même ISBN,
    sinon même titre + auteur (livre ressaisi à la main après coup). Un livre actuel ne sert qu'une fois. */
 function matchBooks(current,incoming){
@@ -26,16 +45,14 @@ function matchBooks(current,incoming){
     const c=current.find(x=>!taken.has(x)&&same(x,b));
     if(c){pairs.set(b,c);taken.add(c);}
   });
-  const isbn=b=>String(b.isbn||'').replace(/[^0-9Xx]/g,'');
   pass((x,b)=>x.id===b.id);
-  pass((x,b)=>!!isbn(b)&&isbn(x)===isbn(b));
-  pass((x,b)=>!!norm(b.titre)&&norm(x.titre)===norm(b.titre)&&norm(x.auteur)===norm(b.auteur)&&
-    (!x.tome||!b.tome||String(x.tome)===String(b.tome)));
+  pass(sameIsbn);
+  pass((x,b)=>sameTitle(x,b)&&norm(x.auteur)===norm(b.auteur));
   return pairs;
 }
 
 function updateBook(cur,inc,nova){
-  const skip=['id','citations'];
+  const skip=['id','citations','lectures'];
   /* Book Nova : ces valeurs sont des choix par défaut de la conversion, pas des informations */
   if(nova){
     skip.push('dateAjout');
@@ -50,6 +67,10 @@ function updateBook(cur,inc,nova){
     ['progression','pageActuelle'].forEach(k=>{if(typeof inc[k]==='number')cur[k]=inc[k];});
   }
   if(inc.citations&&inc.citations.length)cur.citations=union(cur.citations,inc.citations);
+  if(inc.lectures&&inc.lectures.length){
+    const ids=new Set(inc.lectures.map(r=>r.id));
+    cur.lectures=[...(cur.lectures||[]).filter(r=>!ids.has(r.id)),...inc.lectures];
+  }
 }
 
 /* Profil : le code ami appartient au compte connecté, jamais au fichier importé */

@@ -1,6 +1,7 @@
 /* Journal (calendrier). */
 import {localToday} from '../core/book-utils';
 import {coverEl,icSvg} from '../core/icons';
+import {readings} from '../core/readings';
 import {db,save} from '../core/state';
 import {askConfirm,esc} from '../core/utils';
 import {openInfo} from './book-info';
@@ -17,7 +18,7 @@ export function renderCal(){
   const today=localToday();
   const pagesBy={},finBy={};
   db.sessions.forEach(s=>{pagesBy[s.date]=(pagesBy[s.date]||0)+s.pages;});
-  db.books.forEach(b=>{if(b.statut==='done'&&b.dateFin)(finBy[b.dateFin]=finBy[b.dateFin]||[]).push(b);});
+  db.books.forEach(b=>readings(b).forEach(r=>{if(r.fin)(finBy[r.fin]=finBy[r.fin]||[]).push({...b,note:r.note});}));
   let html='<div class="calgrid">'+['L','M','M','J','V','S','D'].map(d=>`<div class="calwd">${d}</div>`).join('');
   for(let i=0;i<off;i++)html+='<div></div>';
   for(let d=1;d<=nb;d++){

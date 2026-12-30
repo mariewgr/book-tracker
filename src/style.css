@@ -110,6 +110,7 @@ nav button.active{color:var(--accent)}
 }
 .filterrow select.gfSel{background-image:var(--chev),url('book_types.png');background-position:right 11px center,left 10px center;background-size:12px,18px;padding-left:36px}
 .filterrow select.sfSel{background-image:var(--chev),url('saga.png');background-position:right 11px center,left 10px center;background-size:12px,18px;padding-left:36px}
+.filterrow #libSort{flex-basis:100%} /* sur sa propre ligne : à trois, les libellés seraient coupés */
 .filterrow select.on{
   --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-color:var(--accent2);color:#fff;border-color:var(--accent2);

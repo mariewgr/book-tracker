@@ -2,6 +2,7 @@
 import {fmt,isUpcoming,thickness} from '../core/book-utils';
 import {coverEl,icSvg} from '../core/icons';
 import {cacheExternalCover} from '../core/images';
+import {isRead} from '../core/readings';
 import {db,save} from '../core/state';
 import {esc,inputEl,toast,uid} from '../core/utils';
 import {render} from '../main';
@@ -48,7 +49,7 @@ export function addBookFromPreview(){
      des jugements personnels, pas des infos objectives du livre qu'on peut copier de chez
      quelqu'un d'autre. Juste les infos du livre lui-même, en « à lire ». */
   const b={
-    id:uid(),titre:d.titre,auteur:d.auteur||'',saga:'',tome:0,synopsis:d.synopsis||'',citations:[],relectures:0,
+    id:uid(),titre:d.titre,auteur:d.auteur||'',saga:'',tome:0,synopsis:d.synopsis||'',citations:[],lectures:[],
     isbn:d.isbn||'',couverture:d.couverture||'',spine:'',genre:d.genre||'',langue:d.langue||'',dateParution:'',
     pages:d.pages||0,fiction:true,format:'papier',statut:'tbr',progression:0,pageActuelle:0,note:0,avis:'',
     fmc:'',mmc:'',tropes:'',resume:'',finNote:'',sousNotes:{},smut:0,recommande:null,dateFin:'',dateAjout:Date.now()
@@ -65,7 +66,7 @@ const publicBook=b=>({id:b.id,titre:b.titre,auteur:b.auteur||'',couverture:b.cou
   format:fmt(b),pageActuelle:b.pageActuelle||0,progression:b.progression||0});
 /* Contenu d'une section du profil, tiré de ma bibliothèque (publié tel quel, voir publicSections) */
 export function sectionData(key){
-  const done=db.books.filter(b=>b.statut==='done');
+  const done=db.books.filter(isRead);
   const list={
     reading:()=>db.books.filter(b=>b.statut==='reading'),
     pal:()=>db.books.filter(b=>b.statut==='tbr'&&!isUpcoming(b)),

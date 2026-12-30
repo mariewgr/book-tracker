@@ -1,6 +1,7 @@
 /* Défi de la pile. */
 import {thickness} from '../core/book-utils';
 import {icSvg} from '../core/icons';
+import {isRead,readingsIn} from '../core/readings';
 import {db,save} from '../core/state';
 import {closeModals,esc} from '../core/utils';
 import {render} from '../main';
@@ -28,8 +29,8 @@ export function defiCardHTML(){
   const taille=db.settings.taille||165;
   const scope=db.settings.defiScope||'all';
   const y=new Date().getFullYear();
-  const allDone=db.books.filter(b=>b.statut==='done');
-  const done=scope==='year'?allDone.filter(b=>b.dateFin&&b.dateFin.startsWith(String(y))):allDone;
+  const allDone=db.books.filter(isRead);
+  const done=scope==='year'?allDone.filter(b=>readingsIn(b,y).length):allDone;
   const h=+done.reduce((s,b)=>s+thickness(b),0).toFixed(1);
   const scale=180/taille;
   const SPINE_COLORS=['#a5433c','#2e5d8a','#3e6b4f','#c99a3c','#7a3b5e','#37747c','#8a5a3b','#5a4a7a','#94323f','#4a6d3b'];
@@ -65,8 +66,8 @@ export function renderDefi(){
   document.getElementById('defiCard').innerHTML=defiCardHTML();
   const scope=db.settings.defiScope||'all';
   const y=new Date().getFullYear();
-  const allDone=db.books.filter(b=>b.statut==='done');
-  const done=scope==='year'?allDone.filter(b=>b.dateFin&&b.dateFin.startsWith(String(y))):allDone;
+  const allDone=db.books.filter(isRead);
+  const done=scope==='year'?allDone.filter(b=>readingsIn(b,y).length):allDone;
   const h=+done.reduce((s,b)=>s+thickness(b),0).toFixed(1);
   const ms=MILESTONES.map(([e,n,v])=>[e,n,v===null?taille:v]).sort((a,b)=>a[2]-b[2]);
   document.getElementById('milestones').innerHTML=ms.map(([e,n,v])=>{

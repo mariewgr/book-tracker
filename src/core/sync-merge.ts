@@ -57,9 +57,14 @@ const savedAt=d=>(d.meta&&d.meta.updatedAt)||0;
 export function mergeLibraries(base,local,remote){
   const localWins=savedAt(local)>=savedAt(remote);
   const fields=(b,l,r,group?)=>mergeFields(b||{},l||{},r||{},localWins,group);
-  const list=(k,key,group?)=>mergeList(base[k],local[k],remote[k],key,(b,l,r)=>fields(b,l,r,group));
+  const list=(k,key)=>mergeList(base[k],local[k],remote[k],key,fields);
   const out:any=fields(base,local,remote);
-  out.books=list('books',x=>x.id,PROGRESS);
+  out.books=mergeList(base.books,local.books,remote.books,x=>x.id,(b,l,r)=>{
+    const book:any=fields(b,l,r,PROGRESS);
+    /* une relecture ajoutée sur chaque appareil : les deux comptent */
+    if(l.lectures||r.lectures)book.lectures=mergeList(b.lectures,l.lectures,r.lectures,x=>x.id,fields);
+    return book;
+  });
   ['sessions','shelves','tandems','loans'].forEach(k=>{out[k]=list(k,x=>x.id);});
   out.ranking=list('ranking',x=>x.type+'|'+x.id);
   out.settings=fields(base.settings,local.settings,remote.settings);

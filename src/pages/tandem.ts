@@ -5,6 +5,7 @@
 import {t} from '../core/i18n';
 import {fmt,localToday} from '../core/book-utils';
 import {coverEl,icSvg} from '../core/icons';
+import {archived} from '../core/readings';
 import {db,save} from '../core/state';
 import {askConfirm,closeModals,confetti,esc,inputEl,toast,uid} from '../core/utils';
 import {render} from '../main';
@@ -72,7 +73,10 @@ export function setBookProgress(b,pct,page,date,correction){
     if(oldStatut!=='done'||!b.dateFin)b.dateFin=date;
     if(oldStatut!=='done')confetti();
   }else{
-    if(b.statut==='done'){b.dateFin='';}
+    if(b.statut==='done'){
+      if(b.dateFin!==date)b.lectures=archived(b);
+      b.dateFin='';
+    }
     if(b.statut!=='reading'&&(pct>0||b.statut==='done'))b.statut='reading';
     b.progression=pct;
     if(paper)b.pageActuelle=page!=null?Math.min(Math.max(0,+page||0),b.pages||Infinity):Math.round(pct/100*(b.pages||0));

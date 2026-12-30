@@ -4,7 +4,7 @@ import {t} from '../core/i18n';
 import {coverEl} from '../core/icons';
 import {esc,inputEl,toast} from '../core/utils';
 import {NV_LANG} from './backup';
-import {formSeq,renderSmut,renderStars,renderSubRatings,segSet,setFormNotes,toggleStatutFields,updateParutionMsg} from './book-form';
+import {formSeq,renderSmut,renderStars,renderSubRatings,segSet,setFormNotes,toggleStatutFields,updateDupMsg,updateParutionMsg} from './book-form';
 
 /* Lecteur de codes-barres du navigateur (absent des types DOM), et ZXing chargé depuis le CDN */
 declare const BarcodeDetector:new(o:{formats:string[]})=>{detect(v:HTMLVideoElement):Promise<{rawValue:string}[]>};
@@ -186,7 +186,7 @@ export function applyFiche(v){
     tension:n(v.tension),tristesse:n(v.tristesse),romance:n(v.romance),
     drole:n(v.drole),facile:n(v.facile),fin:n(v.fin)},n(v.smut));
   segSet('segRec',v.recommande==='oui'?'oui':(v.recommande==='non'?'non':''));
-  toggleStatutFields();renderStars();renderSubRatings();renderSmut();
+  toggleStatutFields();renderStars();renderSubRatings();renderSmut();updateDupMsg();
 }
 
 /* Recherche en ligne par titre/auteur */
@@ -249,7 +249,7 @@ export function applySearch(i){
   if(v.couverture)inputEl('f_couverture').value=v.couverture;
   if(v.desc)inputEl('f_synopsis').value=v.desc;
   if(v.parution)inputEl('f_dateParution').value=v.parution;
-  updateParutionMsg();
+  updateParutionMsg();updateDupMsg();
   document.getElementById('searchResults').innerHTML='';
   searchMsg('✅ Infos remplies — vérifie et complète si besoin','ok');
 }
@@ -280,6 +280,7 @@ export function isbn10to13(i){
 export async function lookupISBN(){
   const isbn=isbnClean(inputEl('f_isbn').value);
   if(isbn.length!==10&&isbn.length!==13){isbnMsg('ISBN invalide (10 ou 13 chiffres)','err');return;}
+  updateDupMsg(); /* dès le scan, même si la recherche en ligne ne donne rien */
   isbnMsg('Recherche en cours…');
   const candidates=[isbn];
   const alt=isbn.length===13?isbn13to10(isbn):isbn10to13(isbn);
@@ -302,7 +303,7 @@ export async function lookupISBN(){
     inputEl('f_couverture').value=info.couverture||('https://covers.openlibrary.org/b/isbn/'+isbn+'-M.jpg?default=false');
     if(info.desc)inputEl('f_synopsis').value=info.desc;
     if(info.parution)inputEl('f_dateParution').value=info.parution;
-    updateParutionMsg();
+    updateParutionMsg();updateDupMsg();
     isbnMsg('✅ Infos trouvées — vérifie et complète si besoin','ok');
   }catch(e){isbnMsg('Erreur réseau — vérifie ta connexion','err');}
 }

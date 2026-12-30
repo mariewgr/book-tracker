@@ -52,6 +52,15 @@ describe('import d\'une sauvegarde', () => {
   });
 });
 
+describe('relectures sur deux appareils', () => {
+  it('une relecture ajoutée de chaque côté : les deux sont gardées, une suppression aussi', () => {
+    const past = (...ids: string[]) => ids.map(id => ({ id, fin: '2020-01-01', note: 3 }));
+    const lib = (...ids: string[]) => library([book('a', { statut: 'done', lectures: past(...ids) })]);
+    expect(mergeLibraries(lib('1'), lib('1', '2'), lib('1', '3')).books[0].lectures.map((r: { id: string }) => r.id).sort()).toEqual(['1', '2', '3']);
+    expect(mergeLibraries(lib('1', '2'), lib('1', '2', '3'), lib('2')).books[0].lectures.map((r: { id: string }) => r.id).sort()).toEqual(['2', '3']);
+  });
+});
+
 describe('profil reçu d\'un autre compte', () => {
   beforeEach(async () => { cloud.seed([]); await openApp(); });
 

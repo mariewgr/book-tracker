@@ -1,6 +1,7 @@
 /* Découvrir (recommandations façon Tinder). */
 import {t} from '../core/i18n';
 import {icSvg,imgFallback} from '../core/icons';
+import {isRead,lastFinished} from '../core/readings';
 import {db,save} from '../core/state';
 import {esc,toast,uid} from '../core/utils';
 import {NV_LANG} from './backup';
@@ -65,8 +66,8 @@ export async function discQueryOL(params,why,ctx){
 }
 /* Dernières lectures notées, les plus récentes d'abord (date de fin, sinon date d'ajout) */
 export function discRecentRated(){
-  return db.books.filter(b=>b.statut==='done'&&(b.note||0)>0)
-    .sort((a,b)=>(b.dateFin||'').localeCompare(a.dateFin||'')||(b.dateAjout||0)-(a.dateAjout||0)).slice(0,8);
+  return db.books.filter(b=>isRead(b)&&(b.note||0)>0)
+    .sort((a,b)=>lastFinished(b).localeCompare(lastFinished(a))||(b.dateAjout||0)-(a.dateAjout||0)).slice(0,8);
 }
 /* Suggestions par IA (clé Gemini) : livres récents proches de ceux que j'ai lus et notés. Chaque titre
    proposé est retrouvé dans Google Books (couverture, pages, ISBN) ; ceux qui n'y existent pas sont écartés. */

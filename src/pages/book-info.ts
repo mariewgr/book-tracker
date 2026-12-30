@@ -3,8 +3,9 @@ import {FMT,fmt,fmtDateFr,isUpcoming,spineColor} from '../core/book-utils';
 import {t} from '../core/i18n';
 import {coverEl,icSvg,imgFallback} from '../core/icons';
 import {pickImage,reRognerBookImage} from '../core/images';
+import {readings} from '../core/readings';
 import {db,save} from '../core/state';
-import {askConfirm,askText,closeModals,confetti,esc,toast} from '../core/utils';
+import {askConfirm,askText,closeModals,esc,toast} from '../core/utils';
 import {SUBCATS,openEdit} from './book-form';
 import {gemKey,gemVision} from './isbn-scan';
 import {quickSetStatut} from './quick-update';
@@ -12,6 +13,7 @@ import {openSpineFind} from './spine-tools';
 
 export function openInfo(id){
   const b=db.books.find(x=>x.id===id);if(!b)return;
+  const all=readings(b),past=[...(b.lectures||[])].sort((x,y)=>y.fin.localeCompare(x.fin));
   const rows=[
     ['Format',FMT[fmt(b)]],
     ['Genre',b.genre],
@@ -20,7 +22,7 @@ export function openInfo(id){
     ['Date de parution',b.dateParution?fmtDateFr(b.dateParution)+(isUpcoming(b)?' — 🔜 pas encore sorti':''):''],
     ['ISBN',b.isbn],
     ['Saga',b.saga?b.saga+(b.tome?' — Tome '+b.tome:''):''],
-    ['Lu',b.statut==='done'&&b.relectures?(1+b.relectures)+' fois':''],
+    ['Lu',past.length?all.length+' fois':''],
     ['FMC',b.fmc],
     ['MMC',b.mmc],
     ['Tropes',b.tropes],
@@ -73,8 +75,10 @@ export function openInfo(id){
         ${(b.statut==='done'||b.statut==='dnf')&&b.note?`<div class="stars" style="margin-top:8px;font-size:1.1rem">${'★'.repeat(b.note)}${'☆'.repeat(5-b.note)}</div>`:''}
       </div>
     </div>
-    ${b.statut==='done'?`<button class="btn ghost" style="margin:4px 0 10px" onclick="rereadBook('${b.id}')">${icSvg('retry')} J'ai relu ce livre${b.relectures?' — déjà '+(1+b.relectures)+' lectures':''}</button>`:''}
+    ${b.statut==='done'?`<button class="btn ghost" style="margin:4px 0 10px" onclick="openReading('${b.id}')">${icSvg('retry')} J'ai relu ce livre</button>`:''}
     ${rows.map(([l,v])=>`<div class="inforow"><span>${l}</span><b>${esc(String(v))}</b></div>`).join('')}
+    ${past.length?`<div style="margin-top:12px;font-weight:700;font-size:.85rem;color:var(--txt2);text-transform:uppercase;letter-spacing:.5px">Lectures précédentes</div>
+      ${past.map(r=>`<div class="mile" style="cursor:pointer" onclick="openReading('${b.id}',this.dataset.r)" data-r="${esc(r.id)}"><span class="name">${r.fin?fmtDateFr(r.fin):'Date inconnue'}</span><span class="h ${r.note?'stars':''}">${r.note?'★'.repeat(r.note)+'☆'.repeat(5-r.note):'sans note'}</span></div>`).join('')}`:''}
     ${subHtml?`<div style="margin-top:12px;font-weight:700;font-size:.85rem;color:var(--txt2);text-transform:uppercase;letter-spacing:.5px">Notes détaillées</div>${subHtml}`:''}
     ${b.synopsis?`<details style="margin-top:12px;font-size:.9rem;line-height:1.5"><summary style="color:var(--txt2);cursor:pointer;font-weight:700">${icSvg('summary')} Résumé du livre</summary><div style="margin-top:6px">${esc(b.synopsis)}</div></details>`:''}
     ${b.resume?`<div style="margin-top:12px;font-size:.9rem;line-height:1.5"><span style="color:var(--txt2)">Mon résumé :</span><br>${esc(b.resume)}</div>`:''}
@@ -104,12 +108,6 @@ export function delCitation(id,i){
     const b=db.books.find(x=>x.id===id);if(!b)return;
     b.citations.splice(i,1);save();openInfo(id);
   },'Supprimer');
-}
-export function rereadBook(id){
-  const b=db.books.find(x=>x.id===id);if(!b)return;
-  b.relectures=(b.relectures||0)+1;
-  save();confetti();openInfo(id);
-  toast('Relecture n°'+(1+b.relectures)+' notée 🎉');
 }
 /* Citation depuis une photo (OCR Gemini) */
 export let quoteBookId=null;

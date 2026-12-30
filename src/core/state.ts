@@ -17,6 +17,14 @@ export function normalizeDb(d){
   ['pal','done','coups'].forEach(k=>{if(!d.profile.sectionOrder.includes(k))d.profile.sectionOrder.push(k);});
   /* Uniformise les codes langue abrégés (FR/EN) en toutes lettres, quelle que soit la source */
   d.books.forEach(b=>{if(LANG_FIX[b.langue])b.langue=LANG_FIX[b.langue];});
+  /* Ancien simple compteur de relectures : une lecture sans date par relecture. Les identifiants sont
+     fixes pour que chaque appareil fasse exactement la même conversion. */
+  d.books.forEach(b=>{
+    if(b.relectures===undefined)return;
+    const l=b.lectures||[];
+    for(let i=l.length;i<b.relectures;i++)l.push({id:'relecture'+i,fin:'',note:0});
+    b.lectures=l;delete b.relectures;
+  });
   return d;
 }
 export let db=normalizeDb({});

@@ -1,6 +1,7 @@
 /* Page Bibliothèque (liste/recherche + vue « grande bibliothèque »). */
 import {FMT,FMT_IC,STATUT,fmt,fmtDateFr,isUpcoming} from '../core/book-utils';
 import {coverEl,icSvg} from '../core/icons';
+import {lastFinished} from '../core/readings';
 import {db,save} from '../core/state';
 import {esc,inputEl} from '../core/utils';
 import {render} from '../main';
@@ -21,6 +22,31 @@ export function renderChips(){
   }).join('');
 }
 export function setLibFilter(v){filter=v;renderLib();}
+/* Tri de la liste. Chaque critère départage les ex æquo du précédent ; une information absente
+   (auteur, note, pages, date) place le livre en dernier, quel que soit le sens. */
+const collator=new Intl.Collator('fr',{numeric:true,sensitivity:'base'});
+/* Nom de famille du premier auteur : « Sarah J. Maas » et « Maas, Sarah J. » → « Maas » */
+const surname=b=>(b.auteur||'').split(/[,;&]/)[0].trim().split(/\s+/).pop();
+const asc=key=>[key,1],desc=key=>[key,-1];
+const added=b=>b.dateAjout||0,title=b=>b.titre;
+const SORTS={
+  recent:[desc(added)],ancien:[asc(added)],titre:[asc(title)],
+  auteur:[asc(surname),asc(b=>b.auteur),asc(b=>b.saga),asc(b=>b.tome),asc(title)],
+  note:[desc(b=>b.note),asc(title)],longs:[desc(b=>b.pages),asc(title)],courts:[asc(b=>b.pages),asc(title)],
+  fin:[desc(lastFinished),desc(added)],
+};
+export function sortBooks(list,sort){
+  const criteria=SORTS[sort]||SORTS.recent;
+  return list.sort((a,b)=>{
+    for(const [key,dir] of criteria){
+      const x=key(a),y=key(b);
+      const c=!x||!y?(x?0:1)-(y?0:1):dir*(typeof x==='string'?collator.compare(x,y):x-y);
+      if(c)return c;
+    }
+    return 0;
+  });
+}
+export function setLibSort(v){db.settings.libSort=v;save();renderLib();}
 /* Recherche unifiée : titre, auteur ou saga */
 export function bookMatch(b,q){
   return (b.titre+' '+(b.auteur||'')+' '+(b.saga||'')).toLowerCase().includes(q);
@@ -121,7 +147,10 @@ export function renderLib(){
   let list=db.books.filter(b=>filter==='all'||inStatus(b,filter));
   list=list.filter(b=>pickerMatch(b,null,'genreFilter','sagaFilter'));
   if(q)list=list.filter(b=>bookMatch(b,q));
-  list.sort((a,b)=>(b.dateAjout||0)-(a.dateAjout||0));
+  const sort=SORTS[db.settings.libSort]?db.settings.libSort:'recent';
+  inputEl('libSort').value=sort;
+  inputEl('libSort').classList.toggle('on',sort!=='recent');
+  sortBooks(list,sort);
   const el=document.getElementById('bookList');
   if(!list.length){
     el.innerHTML=`<div class="empty"><span class="big">${icSvg('book')}</span>${db.books.length?'Aucun résultat.':'Ta bibliothèque est vide.<br>Appuie sur <b>+</b> pour ajouter ton premier livre !'}</div>`;

@@ -1,5 +1,6 @@
 /* Page Sagas. */
 import {coverEl,icSvg} from '../core/icons';
+import {isRead} from '../core/readings';
 import {db} from '../core/state';
 import {esc,inputEl} from '../core/utils';
 import {openInfo} from './book-info';
@@ -22,7 +23,7 @@ export function renderSagas(){
   if(q)names=names.filter(n=>sagaMatch(n,q));
   let sagas=names.map(n=>{
     const bs=sagaBooks(n);
-    const lus=bs.filter(b=>b.statut==='done').length;
+    const lus=bs.filter(isRead).length;
     const pct=bs.length?Math.round(lus/bs.length*100):0;
     return{n,bs,lus,pct};
   });

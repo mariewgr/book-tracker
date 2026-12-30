@@ -1,10 +1,13 @@
 /* Formulaire d'ajout/modification d'un livre. */
-import {fmt,fmtDateFr,localToday} from '../core/book-utils';
+import {STATUT,fmt,fmtDateFr,localToday} from '../core/book-utils';
 import {cacheExternalImage,cleanupOldImage,formImgs,resetFormImgs} from '../core/images';
 import {tab} from '../core/navigation';
+import {findDuplicate} from '../core/merge';
+import {archived} from '../core/readings';
 import {db,save} from '../core/state';
-import {closeModals,confetti,esc,inputEl,toast,uid} from '../core/utils';
+import {closeModals,confetti,esc,inputEl,openDlg,toast,uid} from '../core/utils';
 import {render} from '../main';
+import {openInfo} from './book-info';
 import {syncFeedForBook} from './feed';
 import {ficheMsgSet,isbnClean,isbnMsg,searchMsg} from './isbn-scan';
 import {logProgress} from './quick-update';
@@ -62,6 +65,16 @@ export function renderSmut(){
     `<span class="pep ${smutVal>=i?'on':''}" onclick="setSmut(${i})">🌶</span>`).join('');
 }
 export function setSmut(i){smutVal=smutVal===i?0:i;renderSmut();}
+/* Livre déjà présent qui ressemble à celui qu'on est en train d'ajouter (rien en modification) */
+function formDuplicate(){
+  return editId?null:findDuplicate(db.books,{titre:inputEl('f_titre').value,auteur:inputEl('f_auteur').value,
+    isbn:inputEl('f_isbn').value,tome:+inputEl('f_tome').value||0});
+}
+const describe=b=>'« '+b.titre+' »'+(b.auteur?' de '+b.auteur:'')+(b.tome?', tome '+b.tome:'')+' ('+STATUT[b.statut][0]+')';
+export function updateDupMsg(){
+  const b=formDuplicate();
+  document.getElementById('dupMsg').textContent=b?'📚 Déjà dans ta bibliothèque : '+describe(b):'';
+}
 /* Date de parution : livre pas encore sorti */
 export function updateParutionMsg(){
   const el=document.getElementById('parutionMsg');if(!el)return;
@@ -104,7 +117,7 @@ export function openAdd(){
   inputEl('f_page').value='';
   segSet('segFic','fiction');segSet('segStatut','tbr');segSet('segFormat','papier');
   document.getElementById('delBookBtn').classList.add('hidden');
-  resetFormImgs();
+  resetFormImgs();updateDupMsg();
   document.getElementById('sagaSug').innerHTML='';
   toggleStatutFields();renderStars();fillDatalists();
   document.getElementById('bookModal').classList.add('open');
@@ -146,14 +159,24 @@ export function openEdit(id){
   segSet('segFic',b.fiction===false?'nonfiction':'fiction');
   segSet('segStatut',b.statut);segSet('segFormat',fmt(b));
   document.getElementById('delBookBtn').classList.remove('hidden');
-  resetFormImgs();
+  resetFormImgs();updateDupMsg();
   document.getElementById('sagaSug').innerHTML='';
   toggleStatutFields();renderStars();fillDatalists();
   document.getElementById('bookModal').classList.add('open');
 }
-export function saveBook(){
+/* `addAnyway` : doublon déjà signalé, ajouté quand même (autre édition, exemplaire en double…) */
+export function saveBook(addAnyway=false){
   const titre=inputEl('f_titre').value.trim();
   if(!titre){toast('Le titre est obligatoire 🙂');return;}
+  const dup=!addAnyway&&formDuplicate();
+  if(dup){
+    openDlg('Déjà dans ta bibliothèque : '+describe(dup),null,[
+      {label:'Voir ce livre',fn:()=>{closeModals();openInfo(dup.id);}},
+      {label:'Ajouter quand même',ghost:true,fn:()=>saveBook(true)},
+      {label:'Annuler',ghost:true}
+    ]);
+    return;
+  }
   const statut=segVal('segStatut'),format=segVal('segFormat');
   const pages=+inputEl('f_pages').value||0;
   let progression=statut==='done'?100:0,pageActuelle=0;
@@ -171,7 +194,8 @@ export function saveBook(){
     tome:+inputEl('f_tome').value||0,
     synopsis:inputEl('f_synopsis').value.trim(),
     citations:(prev&&prev.citations)||[],
-    relectures:(prev&&prev.relectures)||0,
+    /* livre terminé qu'on reprend : la lecture terminée rejoint l'historique */
+    lectures:prev&&prev.statut==='done'&&(statut==='reading'||statut==='tbr')?archived(prev):((prev&&prev.lectures)||[]),
     isbn:isbnClean(inputEl('f_isbn').value),
     couverture:formImgs.couverture||inputEl('f_couverture').value.trim(),
     spine:formImgs.spine||inputEl('f_spine').value.trim(),
