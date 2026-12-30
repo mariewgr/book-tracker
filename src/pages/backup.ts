@@ -1,4 +1,5 @@
 /* Export/import de sauvegarde (JSON natif + conversion Book Nova). */
+import {localDay,localToday} from '../core/book-utils';
 import {t} from '../core/i18n';
 import {uploadFile} from '../core/images';
 import {mergeBackup,mergeProfile} from '../core/merge';
@@ -13,13 +14,18 @@ export function exportData(){
   const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
-  a.download='mabibli-sauvegarde-'+new Date().toISOString().slice(0,10)+'.json';
+  a.download='mabibli-sauvegarde-'+localToday()+'.json';
   a.click();
 }
 /* Conversion depuis une sauvegarde Book Nova */
 export const NV_LANG={fr:'Français',en:'Anglais',es:'Espagnol',de:'Allemand',it:'Italien',pt:'Portugais',nl:'Néerlandais',ja:'Japonais'};
 export const NV_GENRE={'science-fiction':'Science-fiction',fantasy:'Fantasy',romance:'Romance',contemporary:'Contemporain','non-fiction':'Non-fiction',thriller:'Thriller',mystery:'Policier',horror:'Horreur',classics:'Classique',historical:'Historique','young-adult':'Young adult',poetry:'Poésie',biography:'Biographie'};
-export function nvDate(t){return t?new Date(t).toISOString().slice(0,10):'';}
+export function nvDate(t){
+  if(!t)return'';
+  if(/^\d{4}-\d{2}-\d{2}$/.test(t))return t; /* jour sans heure : rien à convertir */
+  const d=new Date(t);
+  return isNaN(+d)?'':localDay(d);
+}
 export function fromBookNova(d){
   const books=(d.books||[]).map(b=>{
     const pages=+b.pageCount||0;

@@ -13,11 +13,11 @@ import {sagaBooks,sagaNames} from './sagas';
 
 export function standEl(b,mode){
   if(mode==='cover'){
-    if(b.couverture)return `<img class="standcover" src="${esc(b.couverture)}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'spinefake',style:'background:${spineColor(b.id)};width:90px',textContent:'${esc(b.titre).replace(/'/g,'’')}'}))">`;
+    if(b.couverture)return `<img class="standcover" src="${esc(b.couverture)}" loading="lazy" data-t="${esc(b.titre)}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'spinefake',style:'background:${spineColor(b.id)};width:90px',textContent:this.dataset.t}))">`;
     return `<div class="spinefake" style="background:${spineColor(b.id)};width:90px">${esc(b.titre)}</div>`;
   }
   const w=spineW(b);
-  if(b.spine)return `<img class="spinebook" src="${esc(b.spine)}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'spinefake',style:'background:${spineColor(b.id)};width:${w}px',textContent:'${esc(b.titre).replace(/'/g,'’')}'}))">`;
+  if(b.spine)return `<img class="spinebook" src="${esc(b.spine)}" loading="lazy" data-t="${esc(b.titre)}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'spinefake',style:'background:${spineColor(b.id)};width:${w}px',textContent:this.dataset.t}))">`;
   return `<div class="spinefake" style="background:${spineColor(b.id)};width:${w}px">${esc(b.titre)}</div>`;
 }
 export function pileEl(b){
@@ -29,7 +29,8 @@ export function shelfVisual(s,preview){
   shelfEffItems(s).forEach(it=>{
     if(it.divider){pile=null;groups.push({divider:true,w:26,row:it.row||null});return;}
     if(it.deco){pile=null;groups.push({deco:true,kind:it.kind,w:110,row:it.row||null});return;}
-    const b=db.books.find(x=>x.id===it.bookId);if(!b)return;
+    /* `book` : étagère d'un profil public, livré avec ses livres */
+    const b=it.book||db.books.find(x=>x.id===it.bookId);if(!b)return;
     if(it.mode==='pile'){
       if(!pile){pile={pile:true,books:[],w:118,row:it.row||null};groups.push(pile);}
       pile.books.push(b);

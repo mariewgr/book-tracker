@@ -3,8 +3,8 @@ import {translatePage} from './core/i18n';
 import {icSvg,imgFallback} from './core/icons';
 import {closeCropper,onImgPicked,pickImage,reRognerBookImage,reRognerField} from './core/images';
 import {openPlus,switchTab,tab} from './core/navigation';
-import {KEY,db,dbKey,dbOwner,idbGet,idbSet,normalizeDb,resetDb,save,setDb} from './core/state';
-import {initAuth,legacyOwner,pullCloud,sbLogout} from './core/supabase';
+import {KEY,baseKey,db,dbKey,dbOwner,idbGet,idbSet,normalizeDb,resetDb,save,setDb,setSyncBase,snapshot} from './core/state';
+import {initAuth,legacyOwner,sbLogout} from './core/supabase';
 import {closeModals,dlgAct,esc} from './core/utils';
 import {handleAuthSubmit,handleForgotPassword,handleResetPassword,signInWithOAuth,toggleAuthMode} from './pages/auth';
 import {exportData,importData} from './pages/backup';
@@ -12,7 +12,7 @@ import {openAdd,pickSaga,renderStars,sagaSuggest,saveBook,segPick,setProg,setSmu
 import {addCitation,delCitation,ocrCitation,onQuotePicked,openInfo,rereadBook} from './pages/book-info';
 import {choosePileAvatar,openPileAvatarPicker,renderDefi,toggleDefiScope} from './pages/defi';
 import {discLoad,discSwipe,renderDisc} from './pages/discover';
-import {addComment,backfillFeed,clearPcBook,closePostCompose,deletePost,openPostCompose,pcPickBook,pickPostPhoto,renderFeed,renderPcBookChip,renderPcBookResults,renderPcPhotos,submitPost,toggleComments,toggleReaction} from './pages/feed';
+import {addComment,backfillFeed,clearPcBook,closePostCompose,deletePost,openPostCompose,pcPickBook,pickPostPhoto,renderFeed,removePcPhoto,renderPcBookChip,renderPcBookResults,submitPost,toggleComments,toggleReaction} from './pages/feed';
 import {onFeedbackPhotoPicked,pickFeedbackPhoto,removeFeedbackPhoto,sendFeedback} from './pages/feedback';
 import {acceptFriendRequest,cancelFriendRequest,closeFriendProfile,copyFriendCode,declineFriendRequest,openFriendProfile,removeFriend,renderFriends,sendFriendRequest} from './pages/friends';
 import {editObjectif,goPal,renderHome} from './pages/home';
@@ -44,31 +44,34 @@ export function render(){
     friends:renderFriends,feed:renderFeed,tandem:renderTandem};
   (map[tab]||renderHome)();
 }
-/* Charge la copie locale du compte `uid` (et rien d'autre). Renvoie true si elle existait. */
+/* Charge la copie locale du compte `uid` (et rien d'autre). */
 export async function loadLocalData(uid){
   resetDb(uid);
   try{
     let d=await idbGet(dbKey(uid));
+    const base:any=await idbGet(baseKey(uid));
     /* ancienne copie unique (IndexedDB ou localStorage) : reprise seulement par le compte qui
        était connecté sur cet appareil au moment de la mise à jour, jamais par un autre */
     if(!d&&legacyOwner===uid){
       d=await idbGet('db');
       if(!d){try{d=JSON.parse(localStorage.getItem(KEY));}catch(e){}}
-      if(d&&d.books)await idbSet(dbKey(uid),d);
+      if(d&&d.books)await idbSet([dbKey(uid),d]);
     }
-    if(dbOwner!==uid)return false; /* le compte a changé entre-temps */
+    if(dbOwner!==uid)return; /* le compte a changé entre-temps */
     /* IMPORTANT : ne jamais appeler save() ici. Cette fonction charge ce qu'il y a en local,
        qui peut être arbitrairement périmé (cet appareil pas ouvert depuis des jours pendant que
        d'autres synchronisaient des changements plus récents). Appeler save() tamponnerait
        l'heure actuelle sur un contenu périmé, ce qui le ferait paraître "plus récent" que le
-       cloud lors de la comparaison dans pullCloud() — et écraserait de vraies données plus
+       cloud lors de la fusion (adoptCloud) — et écraserait de vraies données plus
        récentes avec cette version périmée. La correction FR/EN reste appliquée en mémoire via
        normalizeDb() (donc affichée correctement) et ne sera persistée que lors d'une vraie
        sauvegarde (édition, ou adoption d'une version cloud plus récente).
        (Bug réel rencontré : voir commit "Normalize FR/EN..." puis son correctif.) */
-    if(d&&d.books){setDb(normalizeDb(d));return true;}
+    if(d&&d.books){
+      setDb(normalizeDb(d));
+      if(base)setSyncBase(base.at,base.data);else setSyncBase(null,snapshot(db));
+    }
   }catch(e){}
-  return false;
 }
 document.getElementById('fab').innerHTML=icSvg('book')+'<span class="plus">+</span>';
 initAuth();
@@ -242,7 +245,7 @@ window.renderCal=renderCal;
 window.renderLib=renderLib;
 window.renderPcBookChip=renderPcBookChip;
 window.renderPcBookResults=renderPcBookResults;
-window.renderPcPhotos=renderPcPhotos;
+window.removePcPhoto=removePcPhoto;
 window.renderRankAdd=renderRankAdd;
 window.renderSagas=renderSagas;
 Object.assign(window,{closeTandem,deleteTandem,onTandemPicked,openTandem,openTandemForm,openTandemQuick,pickTandemPhoto,saveTandem,saveTandemQuick,setTandemLink,tandemLinksRefresh,tandemQuickTick,tandemSearch,tandemTick});

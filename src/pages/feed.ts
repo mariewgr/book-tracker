@@ -184,9 +184,10 @@ export function pickPostPhoto(camera){
 export function renderPcPhotos(){
   document.getElementById('pc_photos').innerHTML=pcPhotos.map((u,i)=>
     `<div style="position:relative"><img src="${esc(u)}" style="width:70px;height:70px;object-fit:cover;border-radius:8px">
-      <button type="button" onclick="pcPhotos.splice(${i},1);renderPcPhotos()" style="position:absolute;top:-6px;right:-6px;background:var(--red);color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:.7rem;line-height:1;cursor:pointer">✕</button>
+      <button type="button" onclick="removePcPhoto(${i})" style="position:absolute;top:-6px;right:-6px;background:var(--red);color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:.7rem;line-height:1;cursor:pointer">✕</button>
     </div>`).join('');
 }
+export function removePcPhoto(i){pcPhotos.splice(i,1);renderPcPhotos();}
 export async function submitPost(){
   const texte=document.getElementById('pc_texte').value.trim();
   const bookId=pcBookId;
@@ -210,17 +211,19 @@ export async function submitPost(){
     msg.textContent='⚠️ Impossible de publier — la table bibli_posts existe-t-elle ? (voir le script SQL fourni)';
   }
 }
+/* Renvoie true si le fil est à jour pour ce livre */
 export async function syncFeedForBook(b){
-  const c=await sbClient();
-  if(!c||!sbUser)return;
   try{
-    if(b.statut==='done'){
-      await c.from('bibli_feed').upsert({user_id:sbUser.id,book_id:b.id,titre:b.titre,auteur:b.auteur||'',
-        couverture:b.couverture||'',note:b.note||null,date_fin:b.dateFin||null,updated_at:new Date().toISOString()});
-    }else{
-      await c.from('bibli_feed').delete().eq('user_id',sbUser.id).eq('book_id',b.id);
-    }
-  }catch(e){}
+    const c=await sbClient();
+    if(!c||!sbUser)return false;
+    /* onConflict : sans lui, un livre déjà dans le fil est refusé au lieu d'être mis à jour */
+    const {error}=b.statut==='done'
+      ?await c.from('bibli_feed').upsert({user_id:sbUser.id,book_id:b.id,titre:b.titre,auteur:b.auteur||'',
+        couverture:b.couverture||'',note:b.note||null,date_fin:b.dateFin||null,updated_at:new Date().toISOString()},
+        {onConflict:'user_id,book_id'})
+      :await c.from('bibli_feed').delete().eq('user_id',sbUser.id).eq('book_id',b.id);
+    return !error;
+  }catch(e){return false;}
 }
 export async function backfillFeed(){
   const c=await sbClient();
@@ -228,7 +231,8 @@ export async function backfillFeed(){
   const done=db.books.filter(b=>b.statut==='done');
   if(!done.length){toast('Aucun livre terminé à synchroniser');return;}
   toast('Synchronisation de '+done.length+' livre(s)…');
-  for(const b of done)await syncFeedForBook(b);
-  toast('Synchronisation terminée ✅');
+  let failed=0;
+  for(const b of done)if(!await syncFeedForBook(b))failed++;
+  toast(failed?'⚠️ '+failed+' livre(s) sur '+done.length+' n\'ont pas pu être envoyés — réessaie':'Synchronisation terminée ✅');
   renderFeed();
 }

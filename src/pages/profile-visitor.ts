@@ -7,8 +7,9 @@ import {esc,toast,uid} from '../core/utils';
 import {render} from '../main';
 import {MILESTONES} from './defi';
 import {avatarHTML} from './friends';
-import {pfPhotoData,pfSectionsW} from './settings';
-import {shelfVisual} from './shelves';
+import {DECO_KINDS} from './library-shelf-editor';
+import {PROFILE_SECTIONS,pfPhotoData,pfSectionsW} from './settings';
+import {shelfEffItems,shelfVisual} from './shelves';
 
 export function bookDataAttr(b){
   return esc(JSON.stringify({
@@ -31,7 +32,7 @@ export function openBookPreview(d){
   </div>
   ${(d.genre||d.pages||d.langue)?`<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:10px">
     ${d.genre?`<span class="chip">${esc(d.genre)}</span>`:''}
-    ${d.pages?`<span class="chip">${d.pages} pages</span>`:''}
+    ${d.pages?`<span class="chip">${+d.pages} pages</span>`:''}
     ${d.langue?`<span class="chip">${esc(d.langue)}</span>`:''}
   </div>`:''}
   ${d.synopsis?`<p style="font-size:.85rem;color:var(--txt2);white-space:pre-wrap">${esc(d.synopsis)}</p>`:''}`;
@@ -58,12 +59,61 @@ export function addBookFromPreview(){
   closeBookPreview();
   toast('Ajouté à ta bibliothèque ✅');
 }
-export function profileSectionHTML(key){
+/* Ce qu'un livre montre sur un profil public : ni note, ni avis */
+const publicBook=b=>({id:b.id,titre:b.titre,auteur:b.auteur||'',couverture:b.couverture||'',spine:b.spine||'',
+  genre:b.genre||'',langue:b.langue||'',isbn:b.isbn||'',synopsis:b.synopsis||b.resume||'',pages:b.pages||0,
+  format:fmt(b),pageActuelle:b.pageActuelle||0,progression:b.progression||0});
+/* Contenu d'une section du profil, tiré de ma bibliothèque (publié tel quel, voir publicSections) */
+export function sectionData(key){
+  const done=db.books.filter(b=>b.statut==='done');
+  const list={
+    reading:()=>db.books.filter(b=>b.statut==='reading'),
+    pal:()=>db.books.filter(b=>b.statut==='tbr'&&!isUpcoming(b)),
+    done:()=>done,
+    coups:()=>done.filter(b=>b.note>=5),
+  }[key];
+  if(list)return {key,books:list().map(publicBook)};
+  if(key==='stats'){
+    const noted=done.filter(b=>b.note>0);
+    return {key,total:done.length,pages:done.reduce((s,b)=>s+(b.pages||0),0),
+      avg:noted.length?noted.reduce((s,b)=>s+b.note,0)/noted.length:0};
+  }
+  if(key==='shelves')return {key,shelves:db.shelves.map(s=>({nom:s.nom,rows:s.rows||1,items:shelfEffItems(s).map(it=>{
+    const b=db.books.find(x=>x.id===it.bookId);
+    return b?{mode:it.mode,row:it.row||null,book:publicBook(b)}:null;
+  }).filter(Boolean)}))};
+  /* badges : seulement les rangs débloqués, pas la taille */
+  const taille=db.settings.taille||165,h=+done.reduce((s,b)=>s+thickness(b),0).toFixed(1);
+  return {key,reached:MILESTONES.map(([,,v],i)=>h>=(v===null?taille:v)?i:-1).filter(i=>i>=0)};
+}
+/* Sections reçues d'un autre compte : rien ne garantit leur forme, on ne garde que les champs
+   connus, chacun ramené au type attendu par sectionHTML(). */
+export function cleanSections(raw){
+  const arr=v=>Array.isArray(v)?v.filter(x=>x&&typeof x==='object'):[];
+  const str=v=>typeof v==='string'?v:'';
+  const num=(v,max=1e9)=>Math.max(0,Math.min(max,+v||0));
+  const book=b=>({id:str(b.id),titre:str(b.titre),auteur:str(b.auteur),couverture:str(b.couverture),spine:str(b.spine),
+    genre:str(b.genre),langue:str(b.langue),isbn:str(b.isbn),synopsis:str(b.synopsis),pages:num(b.pages),
+    format:str(b.format),pageActuelle:num(b.pageActuelle),progression:num(b.progression,100)});
+  const item=it=>{
+    const row=num(it.row,8)||null;
+    if(it.divider)return {divider:true,row};
+    if(it.deco)return Object.keys(DECO_KINDS).includes(it.kind)?{deco:true,kind:it.kind,row}:null;
+    return it.book&&typeof it.book==='object'?{mode:str(it.mode),row,book:book(it.book)}:null;
+  };
+  return arr(raw).filter(s=>Object.keys(PROFILE_SECTIONS).includes(s.key)).map(s=>({
+    key:s.key,books:arr(s.books).map(book),
+    total:num(s.total),pages:num(s.pages),avg:num(s.avg,5),
+    shelves:arr(s.shelves).map(x=>({nom:str(x.nom),rows:num(x.rows,8)||1,items:arr(x.items).map(item).filter(Boolean)})),
+    reached:Array.isArray(s.reached)?s.reached.filter(i=>Number.isInteger(i)&&MILESTONES[i]):[],
+  }));
+}
+export function sectionHTML(d){
+  const {key,books}=d;
   if(key==='reading'){
-    const reading=db.books.filter(b=>b.statut==='reading');
     let h='<h2>📖 En cours de lecture</h2>';
-    if(!reading.length)return h+`<div class="empty" style="padding:14px">${icSvg('empty')} Aucune lecture en cours</div>`;
-    reading.forEach(b=>{
+    if(!books.length)return h+`<div class="empty" style="padding:14px">${icSvg('empty')} Aucune lecture en cours</div>`;
+    books.forEach(b=>{
       h+=`<div class="book" style="cursor:pointer" data-book="${bookDataAttr(b)}" onclick="openBookPreview(JSON.parse(this.dataset.book))">
         <div class="top">${coverEl(b.couverture,'')}
           <div class="tinfo"><h3>${esc(b.titre)}</h3><div class="auth">${esc(b.auteur)||'—'}</div>
@@ -75,50 +125,39 @@ export function profileSectionHTML(key){
     return h;
   }
   if(key==='stats'){
-    const done=db.books.filter(b=>b.statut==='done');
-    const pages=done.reduce((s,b)=>s+(b.pages||0),0);
-    const noted=done.filter(b=>b.note>0);
-    const avg=noted.length?(noted.reduce((s,b)=>s+b.note,0)/noted.length).toFixed(1):'—';
     return `<h2>📊 Statistiques</h2><div class="statgrid">
-      <div class="stat"><div class="n">${done.length}</div><div class="l">Livres terminés</div></div>
-      <div class="stat"><div class="n">${pages.toLocaleString('fr-FR')}</div><div class="l">Pages lues</div></div>
-      <div class="stat"><div class="n">${avg} ★</div><div class="l">Note moyenne</div></div>
+      <div class="stat"><div class="n">${d.total}</div><div class="l">Livres terminés</div></div>
+      <div class="stat"><div class="n">${d.pages.toLocaleString('fr-FR')}</div><div class="l">Pages lues</div></div>
+      <div class="stat"><div class="n">${d.avg?d.avg.toFixed(1):'—'} ★</div><div class="l">Note moyenne</div></div>
     </div>`;
   }
   if(key==='pal'){
-    const tbr=db.books.filter(b=>b.statut==='tbr'&&!isUpcoming(b));
-    let h=`<h2>📖 Ma PAL (${tbr.length})</h2>`;
-    if(!tbr.length)return h+`<div class="empty" style="padding:14px">${icSvg('empty')} Aucun livre à lire pour l'instant</div>`;
-    return h+hstripHTML(tbr);
+    const h=`<h2>📖 Ma PAL (${books.length})</h2>`;
+    if(!books.length)return h+`<div class="empty" style="padding:14px">${icSvg('empty')} Aucun livre à lire pour l'instant</div>`;
+    return h+hstripHTML(books);
   }
   if(key==='shelves'){
     let h='<h2>📚 Étagères</h2>';
-    if(!db.shelves.length)return h+`<div class="empty" style="padding:14px">${icSvg('empty')} Aucune étagère</div>`;
-    db.shelves.forEach(s=>{
+    if(!d.shelves.length)return h+`<div class="empty" style="padding:14px">${icSvg('empty')} Aucune étagère</div>`;
+    d.shelves.forEach(s=>{
       h+=`<h3 style="margin:14px 2px 8px;font-size:.9rem">${esc(s.nom)}</h3>${shelfVisual(s,true)}`;
     });
     return h;
   }
   if(key==='done'){
-    const done=db.books.filter(b=>b.statut==='done');
-    let h=`<h2>${icSvg('finished')} Livres terminés (${done.length})</h2>`;
-    if(!done.length)return h+`<div class="empty" style="padding:14px">${icSvg('empty')} Aucun livre terminé pour l'instant</div>`;
-    return h+hstripHTML(done);
+    const h=`<h2>${icSvg('finished')} Livres terminés (${books.length})</h2>`;
+    if(!books.length)return h+`<div class="empty" style="padding:14px">${icSvg('empty')} Aucun livre terminé pour l'instant</div>`;
+    return h+hstripHTML(books);
   }
   if(key==='coups'){
-    const coups=db.books.filter(b=>b.statut==='done'&&b.note>=5);
-    let h=`<h2>${icSvg('heart')} Coups de cœur (${coups.length})</h2>`;
-    if(!coups.length)return h+`<div class="empty" style="padding:14px">${icSvg('empty')} Aucun coup de cœur pour l'instant</div>`;
-    return h+hstripHTML(coups);
+    const h=`<h2>${icSvg('heart')} Coups de cœur (${books.length})</h2>`;
+    if(!books.length)return h+`<div class="empty" style="padding:14px">${icSvg('empty')} Aucun coup de cœur pour l'instant</div>`;
+    return h+hstripHTML(books);
   }
   if(key==='badges'){
-    const taille=db.settings.taille||165;
-    const doneAll=db.books.filter(b=>b.statut==='done');
-    const hgt=+doneAll.reduce((s,b)=>s+thickness(b),0).toFixed(1);
-    const reached=MILESTONES.map(([e,n,v])=>[e,n,v===null?taille:v]).filter(([,,v])=>hgt>=v);
-    let h=`<h2>${icSvg('human')} Badges</h2>`;
-    if(!reached.length)return h+`<div class="empty" style="padding:14px">${icSvg('empty')} Aucun badge débloqué pour l'instant</div>`;
-    return h+`<div style="display:flex;flex-wrap:wrap;gap:10px">${reached.map(([e,n])=>
+    const h=`<h2>${icSvg('human')} Badges</h2>`;
+    if(!d.reached.length)return h+`<div class="empty" style="padding:14px">${icSvg('empty')} Aucun badge débloqué pour l'instant</div>`;
+    return h+`<div style="display:flex;flex-wrap:wrap;gap:10px">${d.reached.map(i=>MILESTONES[i]).map(([e,n])=>
       `<div class="mile reached" style="flex:none"><span class="emo">${e}</span><span class="name">${esc(n)}</span><span class="check">✓</span></div>`
     ).join('')}</div>`;
   }
@@ -133,7 +172,7 @@ export function openProfileVisitor(){
     <div style="color:var(--txt2);font-size:.8rem;margin-top:4px">${icSvg('preview')} Aperçu — ce que verrait un·e visiteur·se</div>
   </div>`;
   const sections=pfSectionsW.filter(s=>s.on);
-  out+=sections.length?sections.map(s=>profileSectionHTML(s.key)).join(''):'<div class="empty">Rien n\'est encore visible publiquement.<br>Coche au moins une section ci-dessus.</div>';
+  out+=sections.length?sections.map(s=>sectionHTML(sectionData(s.key))).join(''):'<div class="empty">Rien n\'est encore visible publiquement.<br>Coche au moins une section ci-dessus.</div>';
   document.getElementById('pfVisitorBody').innerHTML=out;
   document.getElementById('profileVisitorModal').classList.add('open');
 }

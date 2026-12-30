@@ -1,7 +1,8 @@
 /* Session Supabase, synchronisation cloud temps réel, auth. */
-import {LANG_FIX,t} from './i18n';
+import {t} from './i18n';
 import {bootTab,tab} from './navigation';
-import {db,dbOwner,normalizeDb,resetDb,save,saveLocal,setDb} from './state';
+import {db,dbOwner,normalizeDb,resetDb,saveLocal,setDb,setSyncBase,snapshot,syncBase} from './state';
+import {mergeLibraries,sameLibrary} from './sync-merge';
 import {closeModals,toast} from './utils';
 import {loadLocalData,render} from '../main';
 import {renderAuthMode,showResetScreen} from '../pages/auth';
@@ -31,13 +32,13 @@ export const legacyOwner=(()=>{
     return o;
   }catch(e){return null;}
 })();
-/* Copie locale du compte en cours de chargement, et état de la synchro pour ce compte */
-let loadedFor=null,localLoad=null,hadCache=false,cloudReady=false,startingFor=null,pending=false;
+/* Copie locale du compte en cours de chargement */
+let loadedFor=null,localLoad=null,startingFor=null;
 function loadFor(uid){
   if(loadedFor!==uid){
-    loadedFor=uid;cloudReady=false;pending=false;lastProfileSync=0;
+    loadedFor=uid;lastProfileSync=0;
     clearTimeout(syncTimer);
-    localLoad=loadLocalData(uid).then(found=>{hadCache=found;});
+    localLoad=loadLocalData(uid);
   }
   return localLoad;
 }
@@ -82,8 +83,7 @@ window.addEventListener('online',async()=>{
   toast('🔌 Connexion rétablie…');
   if(sbUser){
     setOfflineBadge(false);
-    doPush();
-    pullCloud(true).catch(()=>{});
+    doPush(true);
   }else{
     /* on était en mode hors ligne dès le départ : retente la connexion complète */
     initAuth();
@@ -106,7 +106,7 @@ export async function handleSession(session){
     sbUser=null;
     /* déconnexion : plus rien du compte précédent en mémoire, aucune synchro en attente */
     clearTimeout(syncTimer);
-    loadedFor=null;cloudReady=false;pending=false;
+    loadedFor=null;
     resetDb(null);
     document.getElementById('appRoot').classList.add('hidden');
     document.getElementById('authScreen').classList.remove('hidden');
@@ -159,112 +159,130 @@ export async function initAuth(){
     await offlineFallback();
   }
 }
-export async function pullCloud(notify){
-  const c=await sbClient();if(!c||!sbUser)return 'stale';
-  const uid=sbUser.id;
-  const {data:row,error}=await c.from('bibli').select('data').eq('user_id',uid).maybeSingle();
-  if(error)throw error;
-  if(!sbUser||sbUser.id!==uid||dbOwner!==uid)return 'stale';
-  /* première lecture sur un appareil sans copie de ce compte : le cloud fait foi */
-  const firstLoad=!cloudReady&&!hadCache;
-  const remote=row&&row.data;
-  const rT=(remote&&remote.meta&&remote.meta.updatedAt)||0;
-  const lT=(db.meta&&db.meta.updatedAt)||0;
-  if(remote&&remote.books&&(rT>lT||(firstLoad&&remote.books.length))){
-    /* Garde-fou symétrique à sbPush() : le cloud est "plus récent" mais vide alors qu'on a des
-       livres en local — plutôt qu'adopter (et donc effacer localement), on traite ça comme
-       localNewer, ce qui redéclenche un push et répare le cloud depuis cet appareil. */
-    if(!remote.books.length&&db.books.length)return 'localNewer';
-    const needsLangFix=remote.books.some(b=>LANG_FIX[b.langue]);
-    setDb(normalizeDb(remote));
-    if(needsLangFix)save();else saveLocal();
-    render();
-    if(notify)toast('Données mises à jour depuis le cloud ✅ ('+db.books.length+' livres)');
-    return 'adopted';
+const savedAt=d=>(d&&d.meta&&d.meta.updatedAt)||0;
+/* Requête abandonnée au bout d'une minute : une connexion figée ne doit pas bloquer les suivantes */
+function limit(){const c=new AbortController();setTimeout(()=>c.abort(),60000);return c.signal;}
+/* Intègre une nouvelle version du cloud à `db`, en gardant les modifications locales pas encore envoyées */
+function adoptCloud(row,notify){
+  const remote=normalizeDb(row.data||{}),next=snapshot(remote);
+  let base=syncBase.data;
+  /* - version commune inconnue et copie locale plus récente que le cloud : la copie locale fait foi
+     - cloud vide alors qu'on a des livres (bug, chargement raté…) : on le répare, on n'efface rien */
+  if((syncBase.at===null&&savedAt(remote)<savedAt(base))||(!remote.books.length&&db.books.length))base=next;
+  const merged=mergeLibraries(base,db,remote),changed=!sameLibrary(merged,db);
+  if(!sameLibrary(merged,next))merged.meta={updatedAt:Date.now()};
+  setDb(normalizeDb(merged));
+  setSyncBase(row.updated_at,next);
+  saveLocal();
+  if(!changed)return;
+  render();
+  if(notify)toast('Données mises à jour depuis le cloud ✅ ('+db.books.length+' livres)');
+}
+/* Lit le cloud s'il a changé, fusionne, puis envoie ce qui reste à envoyer. L'envoi n'est accepté que
+   si le cloud n'a pas bougé depuis cette lecture ; sinon (autre appareil au même moment) on recommence. */
+async function syncOnce(notify){
+  const c=await sbClient();if(!c||!sbUser)return;
+  const uid=sbUser.id,left=()=>!sbUser||sbUser.id!==uid||dbOwner!==uid;
+  const read=cols=>c.from('bibli').select(cols).eq('user_id',uid).abortSignal(limit()).maybeSingle();
+  for(let i=0;i<5;i++){
+    if(left())return;
+    const {data:head,error}=await read('updated_at');
+    if(error)throw error;
+    if(left())return;
+    if(head&&head.updated_at!==syncBase.at){
+      const {data:row,error:e2}=await read('data,updated_at');
+      if(e2)throw e2;
+      if(left())return;
+      if(!row)continue;
+      adoptCloud(row,notify);
+    }
+    if(head&&sameLibrary(db,syncBase.data))return;
+    /* Garde-fou : si l'état local est vide (bug, chargement raté, etc.) alors que le cloud
+       contient déjà des livres, on refuse d'écraser — mieux vaut une sync ratée qu'une
+       bibliothèque effacée pour de bon. */
+    if(head&&!db.books.length&&syncBase.data.books.length)
+      throw new Error('Push refusé : la base locale est vide alors que le cloud contient des livres.');
+    const data=snapshot(db),values={data,updated_at:new Date().toISOString()};
+    const {data:rows,error:e3}=await (head
+      ?c.from('bibli').update(values).eq('user_id',uid).eq('updated_at',syncBase.at)
+      :c.from('bibli').insert({user_id:uid,...values})).select('updated_at').abortSignal(limit());
+    if(e3&&e3.code!=='23505')throw e3; /* 23505 : la ligne vient d'être créée par un autre appareil */
+    if(left())return;
+    if(!e3&&rows.length){setSyncBase(rows[0].updated_at,data);saveLocal();return;}
   }
-  return !remote?'none':(lT>rT?'localNewer':'same');
+  throw new Error('Synchronisation impossible : le cloud change sans arrêt.');
+}
+/* Une seule synchro à la fois : les suivantes attendent leur tour */
+let queue=Promise.resolve();
+export function syncCloud(notify=false){
+  const run=queue.then(()=>syncOnce(notify));
+  queue=run.catch(()=>{});
+  return run;
 }
 export async function startCloud(){
   if(!sbUser||startingFor===sbUser.id)return;
   const uid=startingFor=sbUser.id;
   setSyncStatus('⏳ Récupération…');
   try{
-    const st=await pullCloud(true);
-    if(st==='stale'||!sbUser||sbUser.id!==uid)return;
-    cloudReady=true;
-    if(st==='none'||st==='localNewer')await sbPush();
-    const c=await sbClient();
-    if(sbChannel)c.removeChannel(sbChannel);
-    /* temps réel : une modif sur un autre appareil arrive instantanément */
-    sbChannel=c.channel('bibli-sync').on('postgres_changes',
-      {event:'*',schema:'public',table:'bibli',filter:'user_id=eq.'+sbUser.id},
-      ()=>{pullCloud(true).catch(()=>{});}
-    ).subscribe();
-    if(sbSocialChannel)c.removeChannel(sbSocialChannel);
-    /* temps réel : amis, fil d'actualité, posts, commentaires, réactions — arrivent
-       en direct sans avoir à retirer pour rafraîchir. Ne redessine que si l'onglet
-       concerné est affiché (inutile de recharger un fil qu'on ne regarde pas). */
-    sbSocialChannel=c.channel('bibli-social')
-      .on('postgres_changes',{event:'*',schema:'public',table:'bibli_friends'},()=>{if(tab==='friends')renderFriends();})
-      .on('postgres_changes',{event:'*',schema:'public',table:'bibli_feed'},()=>{if(tab==='feed')scheduleRenderFeed();})
-      .on('postgres_changes',{event:'*',schema:'public',table:'bibli_posts'},()=>{if(tab==='feed')scheduleRenderFeed();})
-      .on('postgres_changes',{event:'*',schema:'public',table:'bibli_comments'},()=>{if(tab==='feed')scheduleRenderFeed();})
-      .on('postgres_changes',{event:'*',schema:'public',table:'bibli_reactions'},()=>{if(tab==='feed')scheduleRenderFeed();})
-      .subscribe();
+    await syncCloud(true);
+    if(!sbUser||sbUser.id!==uid)return;
+    subscribeRealtime();
+    refreshPublicProfile();
     setSyncStatus('✅ Connectée ('+(sbUser.email||'')+') — sync temps réel active');
   }catch(e){setSyncStatus('⚠️ Erreur BDD — la table « bibli » est-elle créée ? (voir guide §3)');}
   finally{if(startingFor===uid)startingFor=null;}
 }
+function subscribeRealtime(){
+  if(sbChannel)sb.removeChannel(sbChannel);
+  /* temps réel : une modif sur un autre appareil arrive instantanément */
+  sbChannel=sb.channel('bibli-sync').on('postgres_changes',
+    {event:'*',schema:'public',table:'bibli',filter:'user_id=eq.'+sbUser.id},
+    ()=>{syncCloud(true).catch(()=>{});}
+  ).subscribe();
+  if(sbSocialChannel)sb.removeChannel(sbSocialChannel);
+  /* temps réel : amis, fil d'actualité, posts, commentaires, réactions — arrivent
+     en direct sans avoir à retirer pour rafraîchir. Ne redessine que si l'onglet
+     concerné est affiché (inutile de recharger un fil qu'on ne regarde pas). */
+  sbSocialChannel=sb.channel('bibli-social')
+    .on('postgres_changes',{event:'*',schema:'public',table:'bibli_friends'},()=>{if(tab==='friends')renderFriends();})
+    .on('postgres_changes',{event:'*',schema:'public',table:'bibli_feed'},()=>{if(tab==='feed')scheduleRenderFeed();})
+    .on('postgres_changes',{event:'*',schema:'public',table:'bibli_posts'},()=>{if(tab==='feed')scheduleRenderFeed();})
+    .on('postgres_changes',{event:'*',schema:'public',table:'bibli_comments'},()=>{if(tab==='feed')scheduleRenderFeed();})
+    .on('postgres_changes',{event:'*',schema:'public',table:'bibli_reactions'},()=>{if(tab==='feed')scheduleRenderFeed();})
+    .subscribe();
+}
 export let renderFeedTimer=null;
 export function scheduleRenderFeed(){clearTimeout(renderFeedTimer);renderFeedTimer=setTimeout(()=>{if(tab==='feed')renderFeed();},400);}
-export async function sbPush(){
-  const c=await sbClient();if(!c||!sbUser)return;
-  const uid=sbUser.id,data=db;
-  /* jamais les données d'un autre compte, ni rien avant d'avoir lu le cloud de ce compte */
-  if(dbOwner!==uid||!cloudReady)return;
-  /* Garde-fou : si l'état local est vide (bug, chargement raté, etc.) alors que le cloud
-     contient déjà des livres, on refuse d'écraser — mieux vaut une sync ratée qu'une
-     bibliothèque effacée pour de bon. */
-  if(!data.books.length){
-    const {data:row}=await c.from('bibli').select('data').eq('user_id',uid).maybeSingle();
-    if(row&&row.data&&row.data.books&&row.data.books.length)
-      throw new Error('Push refusé : la base locale est vide alors que le cloud contient des livres.');
-  }
-  if(!sbUser||sbUser.id!==uid)return;
-  const {error}=await c.from('bibli').upsert({user_id:uid,data,updated_at:new Date().toISOString()});
-  if(error)throw error;
-}
-export let syncTimer=null,syncing=false;
+export let syncTimer=null;
 export function scheduleSync(){
   if(!sbUser)return;
-  pending=true;
   clearTimeout(syncTimer);
   syncTimer=setTimeout(doPush,1200);
 }
 export let lastProfileSync=0;
-export async function doPush(){
+/* Le profil public ne doit pas partir à CHAQUE sync — sur une session d'édition active (plusieurs
+   livres modifiés d'affilée), ça ajoutait une requête réseau supplémentaire à chaque coup, perceptible
+   comme lenteur. Limité à une fois toutes les 5 min automatiquement ; saveProfile() le force en plus
+   immédiatement. */
+function refreshPublicProfile(){
+  if(!db.profile.friendCode||Date.now()-lastProfileSync<=300000)return;
+  lastProfileSync=Date.now();
+  syncPublicProfile();
+}
+export async function doPush(notify=false){
   if(!sbUser)return;
-  if(!cloudReady){startCloud();return;} /* la lecture du cloud avait échoué : on la retente d'abord */
-  if(syncing){scheduleSync();return;}
-  syncing=true;
+  const uid=sbUser.id;
   try{
-    pending=false;
-    await sbPush();
-    /* Le profil public (recalcul HTML + upload) ne doit pas partir à CHAQUE sync — sur une
-       session d'édition active (plusieurs livres modifiés d'affilée), ça ajoutait une requête
-       réseau supplémentaire à chaque coup, perceptible comme lenteur. Limité à une fois toutes
-       les 5 min automatiquement ; saveProfile() le force en plus immédiatement. */
-    if(db.profile.friendCode&&Date.now()-lastProfileSync>300000){
-      lastProfileSync=Date.now();
-      syncPublicProfile();
-    }
+    await syncCloud(notify);
+    if(!sbUser||sbUser.id!==uid)return;
+    if(!sbChannel)subscribeRealtime(); /* la première synchro avait échoué */
+    refreshPublicProfile();
     setSyncStatus('✅ Synchronisé à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));
-  }catch(e){pending=true;setSyncStatus('⚠️ Échec de la sync');}
-  syncing=false;
+  }catch(e){setSyncStatus('⚠️ Échec de la sync');}
 }
 export async function sbLogout(){
   /* dernière modification pas encore envoyée : on la pousse avant de quitter le compte */
-  if(pending){clearTimeout(syncTimer);try{await withTimeout(sbPush(),5000);}catch(e){}}
+  if(sbUser&&!sameLibrary(db,syncBase.data)){clearTimeout(syncTimer);try{await withTimeout(syncCloud(),5000);}catch(e){}}
   try{
     const c=await sbClient();
     if(c){if(sbChannel)c.removeChannel(sbChannel);if(sbSocialChannel)c.removeChannel(sbSocialChannel);await c.auth.signOut();}

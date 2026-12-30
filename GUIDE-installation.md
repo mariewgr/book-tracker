@@ -87,14 +87,14 @@ Note : la clé « anon public » n'est pas un secret — tes données sont prot�
 Pour utiliser la page **👥 Mes amis** et le **📰 Fil d'actualité**, exécute ce script en plus dans le **SQL Editor** :
 
 ```sql
--- Profils publics (nom + code ami + rendu HTML des sections publiques, visibles par les
+-- Profils publics (nom + code ami + contenu des sections publiques, visibles par les
 -- autres comptes connectés)
 create table public.bibli_public_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   code text unique not null,
   nom text default '',
   photo text default '',
-  html text default '',
+  sections jsonb,
   updated_at timestamptz not null default now()
 );
 alter table public.bibli_public_profiles enable row level security;
@@ -117,11 +117,14 @@ alter table public.bibli_friends enable row level security;
 create policy "voir mes relations" on public.bibli_friends for select to authenticated
   using (auth.uid() = user_id or auth.uid() = friend_id);
 create policy "envoyer une demande" on public.bibli_friends for insert to authenticated
-  with check (auth.uid() = user_id);
-create policy "repondre/annuler" on public.bibli_friends for update to authenticated
-  using (auth.uid() = user_id or auth.uid() = friend_id);
+  with check (auth.uid() = user_id and friend_id <> user_id and status = 'pending');
+create policy "accepter une demande" on public.bibli_friends for update to authenticated
+  using (auth.uid() = friend_id) with check (auth.uid() = friend_id and status = 'accepted');
 create policy "supprimer" on public.bibli_friends for delete to authenticated
   using (auth.uid() = user_id or auth.uid() = friend_id);
+-- Seul le statut d'une demande est modifiable, jamais les deux comptes concernés
+revoke update on public.bibli_friends from anon, authenticated;
+grant update (status) on public.bibli_friends to authenticated;
 
 -- Fil d'actualité : un livre terminé par entrée, visible par soi-même + ami·e·s accepté·e·s
 create table public.bibli_feed (
@@ -305,15 +308,54 @@ alter publication supabase_realtime add table public.bibli_reactions;
 
 Ensuite, dans l'app : ouvre le **📰 Fil d'actualité** → **✍️ Nouveau post** pour publier un texte, choisir un livre et ajouter des photos. Tes ami·e·s peuvent réagir avec un emoji et répondre en commentaire, et tout apparaît en direct sans recharger la page.
 
-### f) Voir le vrai profil d'un·e ami·e (pas que ses livres terminés)
+### f) Mettre à jour une base créée avant janvier 2027 (sécurité des amis et des profils)
 
-Si tu as créé `bibli_public_profiles` **avant** l'ajout de la colonne `html` ci-dessus (section c), ajoute-la avec :
+À faire seulement si tu as exécuté la section c) avant cette date. Avant, une personne pouvait
+s'ajouter elle-même à tes ami·e·s, et un profil public pouvait contenir du code.
+
+**1. Avant de publier la nouvelle version de l'app :**
 
 ```sql
-alter table public.bibli_public_profiles add column if not exists html text default '';
+begin;
+
+alter table public.bibli_public_profiles add column if not exists sections jsonb;
+
+-- Retire toutes les règles actuelles de bibli_friends, quel que soit leur nom
+do $$
+declare p record;
+begin
+  for p in select policyname from pg_policies
+           where schemaname = 'public' and tablename = 'bibli_friends' loop
+    execute format('drop policy %I on public.bibli_friends', p.policyname);
+  end loop;
+end $$;
+
+alter table public.bibli_friends enable row level security;
+create policy "voir mes relations" on public.bibli_friends for select to authenticated
+  using (auth.uid() = user_id or auth.uid() = friend_id);
+create policy "envoyer une demande" on public.bibli_friends for insert to authenticated
+  with check (auth.uid() = user_id and friend_id <> user_id and status = 'pending');
+create policy "accepter une demande" on public.bibli_friends for update to authenticated
+  using (auth.uid() = friend_id) with check (auth.uid() = friend_id and status = 'accepted');
+create policy "supprimer" on public.bibli_friends for delete to authenticated
+  using (auth.uid() = user_id or auth.uid() = friend_id);
+revoke update on public.bibli_friends from anon, authenticated;
+grant update (status) on public.bibli_friends to authenticated;
+
+commit;
 ```
 
-Dès qu'un compte enregistre son Profil (ou synchronise), les sections cochées dans **Profil → Visible publiquement** (lecture en cours, statistiques, étagères, badges) sont envoyées telles quelles. Cliquer sur la photo/le nom d'un·e ami·e affiche désormais son vrai profil, avec exactement ce qu'iel a choisi de montrer — plus seulement ses livres terminés.
+**2. Une fois la nouvelle version en ligne**, supprime l'ancien contenu HTML des profils :
+
+```sql
+alter table public.bibli_public_profiles drop column if exists html;
+```
+
+Le profil d'un·e ami·e réapparaît dès que cette personne a rouvert l'app.
+
+### Profil visible par tes ami·e·s
+
+Dès qu'un compte enregistre son Profil (ou synchronise), les sections cochées dans **Profil → Visible publiquement** (lecture en cours, statistiques, étagères, badges) sont envoyées. Cliquer sur la photo/le nom d'un·e ami·e affiche désormais son vrai profil, avec exactement ce qu'iel a choisi de montrer — plus seulement ses livres terminés.
 
 ### g) Garder la version précédente de chaque bibliothèque (recommandé)
 

@@ -60,7 +60,7 @@ export function renderRankAdd(){
       const bs=sagaBooks(n);
       return `<div class="sitem">${coverEl(bs[0]&&bs[0].couverture,'sm','book-open')}
       <span class="nm">${esc(n)} <span style="color:var(--txt2)">· saga (${bs.length} tome${bs.length>1?'s':''})</span></span>
-      <button style="color:var(--green)" onclick="rankAdd('saga','${esc(n).replace(/'/g,'&#39;')}')">＋</button></div>`;
+      <button style="color:var(--green)" data-n="${esc(n)}" onclick="rankAdd('saga',this.dataset.n)">＋</button></div>`;
     }).join('')+
     books.map(b=>`<div class="sitem">${coverEl(b.couverture,'sm')}
       <span class="nm">${esc(b.titre)}</span>

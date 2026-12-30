@@ -1,5 +1,5 @@
 /* Statistiques + récap annuel. */
-import {FMT,fmt,isUpcoming,thickness} from '../core/book-utils';
+import {FMT,fmt,isUpcoming,localDay,thickness} from '../core/book-utils';
 import {t} from '../core/i18n';
 import {db} from '../core/state';
 import {esc,toast} from '../core/utils';
@@ -65,7 +65,7 @@ export function renderStats(){
   document.getElementById('fmtBars').innerHTML=bars(count(done,b=>FMT[fmt(b)]||'Papier'),done.length||1);
   document.getElementById('ficBars').innerHTML=bars(count(done,b=>b.fiction===false?'Non-fiction':'Fiction'),done.length||1);
   /* rythme + graphique cumulé année vs année précédente */
-  const cut=new Date(Date.now()-30*864e5).toISOString().slice(0,10);
+  const cut=localDay(new Date(Date.now()-30*864e5));
   const p30=db.sessions.filter(s=>s.date>=cut).reduce((t,s)=>t+s.pages,0);
   const cum=yr=>{
     const m=Array(12).fill(0);

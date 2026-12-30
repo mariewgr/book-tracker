@@ -3,7 +3,7 @@
    `steps[i]={k:index dans names, l:libellé}`, `pos` = nombre d'étapes déjà lues (la progression
    est une position dans la liste, donc cocher une ligne coche aussi toutes les précédentes). */
 import {t} from '../core/i18n';
-import {fmt} from '../core/book-utils';
+import {fmt,localToday} from '../core/book-utils';
 import {coverEl,icSvg} from '../core/icons';
 import {db,save} from '../core/state';
 import {askConfirm,closeModals,confetti,esc,toast,uid} from '../core/utils';
@@ -38,7 +38,6 @@ function bookFor(nom){
   return db.books.find(b=>b.titre.toLowerCase()===n)||db.books.find(b=>{const x=b.titre.toLowerCase();return Math.min(x.length,n.length)>=4&&(x.includes(n)||n.includes(x));})||null;
 }
 const pctOf=g=>g.steps.length?Math.round(g.pos/g.steps.length*100):0;
-const today=()=>new Date().toISOString().slice(0,10);
 /* % lu d'un livre du guide si `pos` étapes sont cochées : étapes cochées de ce livre / étapes totales de ce livre */
 function bookPct(g,k,pos){
   const all=g.steps.filter(s=>s.k===k).length;
@@ -67,7 +66,7 @@ export function setBookProgress(b,pct,page,date){
   const oldRead=readOf(b),oldStatut=b.statut;
   if(pct>=100){
     b.statut='done';b.progression=100;b.pageActuelle=b.pages||0;
-    if(!b.dateFin)b.dateFin=date;
+    if(oldStatut!=='done'||!b.dateFin)b.dateFin=date;
     if(oldStatut!=='done')confetti();
   }else{
     if(b.statut==='done'){b.dateFin='';}
@@ -81,7 +80,7 @@ export function setBookProgress(b,pct,page,date){
 }
 /* Chapitres lus → % de chaque livre lié */
 function syncBooksFromGuide(g){
-  linked(g).forEach((b,k)=>{if(b)setBookProgress(b,bookPct(g,k,g.pos),null,today());});
+  linked(g).forEach((b,k)=>{if(b)setBookProgress(b,bookPct(g,k,g.pos),null,localToday());});
 }
 
 export function openTandem(id){
@@ -297,7 +296,7 @@ export function openTandemQuick(id){
       <input id="tq_f${k}" type="number" inputmode="numeric" min="0" max="${u?b.pages:100}" value="${tqVal(b,b.progression||0)||''}" placeholder="0">
       <div class="isbnmsg">${u?'sur '+b.pages+' pages':(b.pages?'':'⚠️ sans nombre de pages, rien n\'ira au journal')}</div>`;
   }).join('');
-  document.getElementById('tq_date').value=today();
+  document.getElementById('tq_date').value=localToday();
   tqRefresh(false);
   document.getElementById('tandemQuickModal').classList.add('open');
   const box=document.getElementById('tq_list'),row=document.getElementById('tq_cur');
@@ -325,7 +324,7 @@ export function tandemQuickTick(i){
 }
 export function saveTandemQuick(){
   const g=db.tandems.find(x=>x.id===quickGid);if(!g)return;
-  const date=document.getElementById('tq_date').value||today();
+  const date=document.getElementById('tq_date').value||localToday();
   g.pos=quickPos;
   linked(g).forEach((b,k)=>{
     const f=document.getElementById('tq_f'+k);if(!b||!f)return;

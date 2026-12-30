@@ -1,5 +1,5 @@
 /* Recherche par ISBN, scanner de code-barres, analyse de fiche de lecture (Gemini). */
-import {localToday} from '../core/book-utils';
+import {localDay,localToday} from '../core/book-utils';
 import {t} from '../core/i18n';
 import {coverEl} from '../core/icons';
 import {esc,toast} from '../core/utils';
@@ -257,7 +257,7 @@ export function normDate(s){
   if(/^\d{4}-\d{2}$/.test(s))return s+'-01';
   if(/^\d{4}$/.test(s))return s+'-01-01';
   const d=new Date(s);
-  if(!isNaN(d)&&d.getFullYear()>1000&&d.getFullYear()<3000)return d.toISOString().slice(0,10);
+  if(!isNaN(d)&&d.getFullYear()>1000&&d.getFullYear()<3000)return localDay(d);
   return'';
 }
 export function isbn13to10(i){

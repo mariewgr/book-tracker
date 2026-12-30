@@ -1,5 +1,5 @@
 /* Page Accueil. */
-import {fmt,fmtDateFr,isUpcoming} from '../core/book-utils';
+import {fmt,fmtDateFr,isUpcoming,localDay} from '../core/book-utils';
 import {coverEl,icSvg} from '../core/icons';
 import {switchTab} from '../core/navigation';
 import {db,save} from '../core/state';
@@ -20,10 +20,9 @@ export function editObjectif(){
 }
 export function calcStreak(){
   const ds=new Set(db.sessions.map(s=>s.date));
-  const iso=x=>x.toISOString().slice(0,10);
   let n=0;const d=new Date();
-  if(!ds.has(iso(d)))d.setDate(d.getDate()-1);
-  while(ds.has(iso(d))){n++;d.setDate(d.getDate()-1);}
+  if(!ds.has(localDay(d)))d.setDate(d.getDate()-1);
+  while(ds.has(localDay(d))){n++;d.setDate(d.getDate()-1);}
   return n;
 }
 export function goPal(){setLibFilter('tbr');db.settings.libView='list';save();switchTab('lib');}

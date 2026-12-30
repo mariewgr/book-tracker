@@ -1,4 +1,5 @@
 /* Journal (calendrier). */
+import {localToday} from '../core/book-utils';
 import {coverEl,icSvg} from '../core/icons';
 import {db,save} from '../core/state';
 import {askConfirm,esc} from '../core/utils';
@@ -13,7 +14,7 @@ export function renderCal(){
   document.getElementById('calTitle').textContent=MOIS_FULL[m]+' '+y;
   const off=(new Date(y,m,1).getDay()+6)%7;
   const nb=new Date(y,m+1,0).getDate();
-  const today=new Date().toISOString().slice(0,10);
+  const today=localToday();
   const pagesBy={},finBy={};
   db.sessions.forEach(s=>{pagesBy[s.date]=(pagesBy[s.date]||0)+s.pages;});
   db.books.forEach(b=>{if(b.statut==='done'&&b.dateFin)(finBy[b.dateFin]=finBy[b.dateFin]||[]).push(b);});

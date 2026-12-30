@@ -1,5 +1,5 @@
 /* Mise à jour rapide de l'avancement + changement de statut rapide. */
-import {fmt} from '../core/book-utils';
+import {fmt,localToday} from '../core/book-utils';
 import {db,save} from '../core/state';
 import {askConfirm,closeModals,confetti,uid} from '../core/utils';
 import {render} from '../main';
@@ -26,13 +26,13 @@ export function openQuick(id){
     /* Sans nombre de pages, un % ne peut pas être converti en pages lues : rien n'irait au journal */
     document.getElementById('q_pctHint').textContent=b.pages?'':'⚠️ Ce livre n\'a pas de nombre de pages : renseigne-le (Modifier) pour que tes pages lues apparaissent dans le journal.';
   }
-  document.getElementById('q_date').value=new Date().toISOString().slice(0,10);
+  document.getElementById('q_date').value=localToday();
   document.getElementById('quickModal').classList.add('open');
 }
 export function saveQuick(finish){
   const b=db.books.find(x=>x.id===quickId);if(!b)return;
   const paper=fmt(b)==='papier';
-  const today=document.getElementById('q_date').value||new Date().toISOString().slice(0,10);
+  const today=document.getElementById('q_date').value||localToday();
   const oldRead=paper?(b.pageActuelle||0):Math.round((b.progression||0)/100*(b.pages||0));
   if(!finish){
     if(paper){
@@ -47,8 +47,8 @@ export function saveQuick(finish){
     }
   }
   if(finish){
+    if(b.statut!=='done'||!b.dateFin)b.dateFin=today;
     b.statut='done';b.progression=100;b.pageActuelle=b.pages||0;
-    if(!b.dateFin)b.dateFin=today;
     confetti();
   }
   const newRead=b.statut==='done'?(b.pages||0):(paper?(b.pageActuelle||0):Math.round(b.progression/100*(b.pages||0)));
@@ -64,28 +64,34 @@ export function logSession(bookId,titre,pages,date){
 /* Changer le statut directement depuis la fiche du livre (pas besoin d'ouvrir Modifier).
    Reprend les mêmes effets de bord que saveQuick()/saveBook() pour rester cohérent : date de
    fin par défaut, confettis à la première fois « Terminé », page/progression remises à zéro en
-   repassant « À lire », journal des pages lues mis à jour selon la différence. */
+   repassant « À lire » ou en recommençant un livre terminé, journal des pages lues mis à jour
+   selon la différence. */
 export function quickSetStatut(id,statut){
-  const b=db.books.find(x=>x.id===id);if(!b)return;
-  if(b.statut===statut)return;
-  const today=new Date().toISOString().slice(0,10);
+  const b=db.books.find(x=>x.id===id);if(!b||b.statut===statut)return;
+  if(b.statut==='done'&&(statut==='reading'||statut==='tbr'))
+    askConfirm('Ce livre est terminé. Le reprendre ? Ta note et ton avis sont gardés, mais l\'avancement repart à 0 et la date de fin est effacée.',()=>applyStatut(b,statut),'Reprendre ce livre');
+  else applyStatut(b,statut);
+}
+function applyStatut(b,statut){
+  const today=localToday();
   const paper=fmt(b)==='papier';
   const readOf=x=>x.statut==='done'?(x.pages||0):(paper?(x.pageActuelle||0):Math.round((x.progression||0)/100*(x.pages||0)));
   const oldRead=readOf(b);
-  const wasDone=b.statut==='done';
+  const wasDone=b.statut==='done',wasOpen=!wasDone&&b.statut!=='dnf';
   b.statut=statut;
   if(statut==='done'){
     b.progression=100;b.pageActuelle=b.pages||0;
-    if(!b.dateFin)b.dateFin=today;
+    b.dateFin=today;
     if(!wasDone)confetti();
   }else if(statut==='dnf'){
-    if(!b.dateFin)b.dateFin=today;
-  }else if(statut==='tbr'){
-    b.progression=0;b.pageActuelle=0;
+    if(wasOpen||!b.dateFin)b.dateFin=today;
+  }else{
+    b.dateFin='';
+    if(wasDone||statut==='tbr'){b.progression=0;b.pageActuelle=0;}
   }
   const newRead=readOf(b);
   if(newRead-oldRead>0)logSession(b.id,b.titre,newRead-oldRead,today);
-  save();openInfo(id);
+  save();openInfo(b.id);
   syncFeedForBook(b);
 }
 export function deleteBook(){

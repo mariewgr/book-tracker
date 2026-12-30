@@ -5,7 +5,7 @@ import {db,save} from '../core/state';
 import {sbClient,sbUser} from '../core/supabase';
 import {askConfirm,esc,toast,uid} from '../core/utils';
 import {renderFeed} from './feed';
-import {profileSectionHTML} from './profile-visitor';
+import {cleanSections,sectionData,sectionHTML} from './profile-visitor';
 import {profileField} from './settings';
 
 export function genFriendCode(){
@@ -13,13 +13,12 @@ export function genFriendCode(){
   let s='';for(let i=0;i<6;i++)s+=chars[Math.floor(Math.random()*chars.length)];
   return s;
 }
-/* Instantané HTML des sections rendues publiques (mêmes cartes en lecture seule que l'aperçu
-   visiteur), envoyé au cloud pour que les ami·e·s voient le vrai profil tel que réglé dans
-   Profil → « Visible publiquement », pas seulement ses livres terminés. */
-export function computeProfileHTML(){
-  const order=(db.profile.sectionOrder&&db.profile.sectionOrder.length)?db.profile.sectionOrder:['reading','stats','pal','shelves','done','coups','badges'];
-  const on=order.filter(key=>db.profile[profileField(key)]);
-  return on.map(profileSectionHTML).join('');
+/* Contenu des sections rendues publiques, envoyé au cloud pour que les ami·e·s voient le vrai
+   profil tel que réglé dans Profil → « Visible publiquement », pas seulement ses livres terminés.
+   Uniquement des données : le HTML est construit par l'app de la personne qui regarde — afficher
+   du HTML reçu d'un autre compte lui permettrait d'exécuter du code dans la session en cours. */
+export function publicSections(){
+  return db.profile.sectionOrder.filter(key=>db.profile[profileField(key)]).map(sectionData);
 }
 export async function syncPublicProfile(){
   const c=await sbClient();
@@ -28,7 +27,7 @@ export async function syncPublicProfile(){
     await c.from('bibli_public_profiles').upsert({
       user_id:sbUser.id,code:db.profile.friendCode,
       nom:db.profile.nom||'',photo:db.profile.photo||'',
-      html:computeProfileHTML(),
+      sections:publicSections(),
       updated_at:new Date().toISOString()
     });
   }catch(e){}
@@ -58,17 +57,18 @@ export async function openFriendProfile(uid){
   const c=await sbClient();
   if(!c){document.getElementById('friendProfileBody').innerHTML='<div class="isbnmsg err">Connecte-toi pour voir les profils.</div>';return;}
   try{
-    const{data:prof,error}=await c.from('bibli_public_profiles').select('nom,photo,html').eq('user_id',uid).maybeSingle();
+    const{data:prof,error}=await c.from('bibli_public_profiles').select('nom,photo,sections').eq('user_id',uid).maybeSingle();
     if(error)throw error;
     const nom=(prof&&prof.nom)||'Sans nom',photo=prof&&prof.photo;
     let out=`<div style="text-align:center;margin-bottom:16px">
       <div style="display:flex;justify-content:center">${avatarHTML(photo,88)}</div>
       <h2 style="margin:10px 0 0">${esc(nom)}</h2>
     </div>`;
-    out+=(prof&&prof.html)?prof.html:`<div class="empty">${icSvg('empty')} Rien n'est visible publiquement sur ce profil pour l'instant</div>`;
+    out+=cleanSections(prof&&prof.sections).map(sectionHTML).join('')||`<div class="empty">${icSvg('empty')} ${prof&&!prof.sections
+      ?'Ce profil s\'affichera dès que cette personne aura rouvert l\'app':'Rien n\'est visible publiquement sur ce profil pour l\'instant'}</div>`;
     document.getElementById('friendProfileBody').innerHTML=out;
   }catch(e){
-    document.getElementById('friendProfileBody').innerHTML='<div class="isbnmsg err">⚠️ Impossible de charger ce profil — la colonne "html" existe-t-elle sur bibli_public_profiles ? (voir le script SQL fourni)</div>';
+    document.getElementById('friendProfileBody').innerHTML='<div class="isbnmsg err">⚠️ Impossible de charger ce profil — la colonne "sections" existe-t-elle sur bibli_public_profiles ? (voir le script SQL fourni)</div>';
   }
 }
 export function closeFriendProfile(){document.getElementById('friendProfileModal').classList.remove('open');}

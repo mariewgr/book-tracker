@@ -97,7 +97,7 @@ export function openAdd(){
   ['f_titre','f_auteur','f_genre','f_pages','f_avis','f_isbn','f_couverture','f_spine','f_saga','f_tome','f_synopsis','f_dateParution'].forEach(i=>document.getElementById(i).value='');
   resetFormMessages();updateParutionMsg();
   document.getElementById('f_langue').value='Français';
-  document.getElementById('f_dateFin').value=new Date().toISOString().slice(0,10);
+  document.getElementById('f_dateFin').value=localToday();
   document.getElementById('f_noDate').checked=false;
   document.getElementById('f_dateFin').disabled=false;
   document.getElementById('f_prog').value=0;document.getElementById('f_progNum').value='';document.getElementById('progVal').textContent='0 %';
@@ -134,7 +134,8 @@ export function openEdit(id){
   document.getElementById('f_pages').value=b.pages||'';
   document.getElementById('f_dateParution').value=b.dateParution||'';updateParutionMsg();
   document.getElementById('f_avis').value=b.avis||'';
-  document.getElementById('f_dateFin').value=b.dateFin||new Date().toISOString().slice(0,10);
+  /* un livre repris peut encore porter la date de fin de la lecture précédente */
+  document.getElementById('f_dateFin').value=((b.statut==='done'||b.statut==='dnf')&&b.dateFin)||localToday();
   const noD=b.statut==='done'&&!b.dateFin;
   document.getElementById('f_noDate').checked=noD;
   document.getElementById('f_dateFin').disabled=noD;
@@ -181,8 +182,9 @@ export function saveBook(){
     pages,
     fiction:segVal('segFic')==='fiction',
     format,statut,progression,pageActuelle,
-    note:(statut==='done'||statut==='dnf')?starVal:0,
-    avis:(statut==='done'||statut==='dnf')?document.getElementById('f_avis').value.trim():'',
+    /* champs masqués hors « Terminé »/« DNF » : un livre repris garde sa note et son avis */
+    note:(statut==='done'||statut==='dnf')?starVal:((prev&&prev.note)||0),
+    avis:(statut==='done'||statut==='dnf')?document.getElementById('f_avis').value.trim():((prev&&prev.avis)||''),
     fmc:document.getElementById('f_fmc').value.trim(),
     mmc:document.getElementById('f_mmc').value.trim(),
     tropes:document.getElementById('f_tropes').value.trim(),
@@ -198,7 +200,7 @@ export function saveBook(){
   const old=editId?db.books.find(x=>x.id===editId):null;
   const readOf=x=>!x?0:(x.statut==='done'?(x.pages||0):(fmt(x)==='papier'?(x.pageActuelle||0):Math.round((x.progression||0)/100*(x.pages||0))));
   const newRead=statut==='done'?pages:(format==='papier'?pageActuelle:Math.round(progression/100*pages));
-  const today=new Date().toISOString().slice(0,10);
+  const today=localToday();
   let delta=0;
   if(old)delta=newRead-readOf(old);
   else if(statut==='reading')delta=newRead;

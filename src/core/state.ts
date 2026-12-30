@@ -36,11 +36,12 @@ export async function idbGet(k){
     t.onsuccess=()=>res(t.result);t.onerror=()=>rej(t.error);
   });
 }
-export async function idbSet(k,v){
+/* Écrit toutes les entrées [clé, valeur] dans une même transaction : tout ou rien */
+export async function idbSet(...entries){
   const d=await idbOpen();
   return new Promise((res,rej)=>{
     const t=d.transaction('kv','readwrite');
-    t.objectStore('kv').put(v,k);
+    entries.forEach(([k,v])=>t.objectStore('kv').put(v,k));
     t.oncomplete=res;t.onerror=()=>rej(t.error);
   });
 }
@@ -48,10 +49,17 @@ export async function idbSet(k,v){
    reprenait les livres du 1er et les envoyait dans le cloud du 2e. */
 export let dbOwner=null;
 export const dbKey=uid=>'db:'+uid;
-export function resetDb(owner){db=normalizeDb({});dbOwner=owner;}
+/* Dernière version du cloud déjà prise en compte dans `db` : `at` = son updated_at (null = aucune
+   connue), `data` = son contenu. Comparer `db` à `data` donne les modifications pas encore envoyées.
+   Toujours enregistrée avec `db` : un décalage entre les deux passerait pour des modifications. */
+export let syncBase={at:null,data:null};
+export const baseKey=uid=>'base:'+uid;
+export const snapshot=d=>JSON.parse(JSON.stringify(d));
+export function setSyncBase(at,data){syncBase={at,data};}
+export function resetDb(owner){db=normalizeDb({});dbOwner=owner;setSyncBase(null,snapshot(db));}
 export function saveLocal(){
   if(!dbOwner)return;
-  idbSet(dbKey(dbOwner),db).catch(()=>toast('⚠️ Impossible d\'enregistrer localement'));
+  idbSet([dbKey(dbOwner),db],[baseKey(dbOwner),syncBase]).catch(()=>toast('⚠️ Impossible d\'enregistrer localement'));
 }
 export function save(){
   db.meta={updatedAt:Date.now()};
