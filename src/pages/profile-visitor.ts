@@ -1,5 +1,5 @@
 /* Aperçu visiteur du profil (rendu en lecture seule des sections cochées). */
-import {fmt,isUpcoming,thickness} from '../core/book-utils';
+import {fmt,inPal,thickness} from '../core/book-utils';
 import {coverEl,icSvg} from '../core/icons';
 import {cacheExternalCover} from '../core/images';
 import {isRead} from '../core/readings';
@@ -47,18 +47,18 @@ export function addBookFromPreview(){
   if(exists){toast('Ce livre est déjà dans ta bibliothèque 📚');return;}
   /* Volontairement sans fiche de lecture : ni note, ni avis, ni notes détaillées — ce sont
      des jugements personnels, pas des infos objectives du livre qu'on peut copier de chez
-     quelqu'un d'autre. Juste les infos du livre lui-même, en « à lire ». */
+     quelqu'un d'autre. Juste les infos du livre lui-même, dans la wishlist. */
   const b={
     id:uid(),titre:d.titre,auteur:d.auteur||'',saga:'',tome:0,synopsis:d.synopsis||'',citations:[],lectures:[],
     isbn:d.isbn||'',couverture:d.couverture||'',spine:'',genre:d.genre||'',langue:d.langue||'',dateParution:'',
-    pages:d.pages||0,fiction:true,format:'papier',statut:'tbr',progression:0,pageActuelle:0,note:0,avis:'',
+    pages:d.pages||0,fiction:true,format:'papier',statut:'tbr',possession:'envie',progression:0,pageActuelle:0,note:0,avis:'',
     fmc:'',mmc:'',tropes:'',resume:'',finNote:'',sousNotes:{},smut:0,recommande:null,dateFin:'',dateAjout:Date.now()
   };
   db.books.push(b);
   save();render();
   if(b.couverture)cacheExternalCover(b.id);
   closeBookPreview();
-  toast('Ajouté à ta bibliothèque ✅');
+  toast('Ajouté à ta wishlist ✅');
 }
 /* Ce qu'un livre montre sur un profil public : ni note, ni avis */
 const publicBook=b=>({id:b.id,titre:b.titre,auteur:b.auteur||'',couverture:b.couverture||'',spine:b.spine||'',
@@ -69,7 +69,7 @@ export function sectionData(key){
   const done=db.books.filter(isRead);
   const list={
     reading:()=>db.books.filter(b=>b.statut==='reading'),
-    pal:()=>db.books.filter(b=>b.statut==='tbr'&&!isUpcoming(b)),
+    pal:()=>db.books.filter(inPal),
     done:()=>done,
     coups:()=>done.filter(b=>b.note>=5),
   }[key];

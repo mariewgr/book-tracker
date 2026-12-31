@@ -1,4 +1,5 @@
 /* Session Supabase, synchronisation cloud temps réel, auth. */
+import {keepDaily} from './history';
 import {t} from './i18n';
 import {copySharedImages} from './images';
 import {bootTab,tab} from './navigation';
@@ -251,6 +252,7 @@ export async function startCloud(){
   try{
     await syncCloud(true);
     if(!sbUser||sbUser.id!==uid)return;
+    keepDaily();
     subscribeRealtime();
     refreshPublicProfile();
     copySharedImages();

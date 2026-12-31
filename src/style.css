@@ -169,6 +169,7 @@ nav button.active{color:var(--accent)}
 .book .auth{color:var(--txt2);font-size:.85rem;margin-top:2px}
 .badge{font-size:.68rem;font-weight:700;padding:4px 9px;border-radius:10px;white-space:nowrap}
 .b-tbr{background:#2d3a55;color:var(--blue)}
+.b-wish{background:#43264a;color:#ff9ad5}
 .b-reading{background:#4a3a1e;color:var(--gold)}
 .b-done{background:#1e4032;color:var(--green)}
 .b-dnf{background:#42222e;color:var(--red)}

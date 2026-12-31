@@ -1,5 +1,5 @@
 /* Formulaire d'ajout/modification d'un livre. */
-import {STATUT,fmt,fmtDateFr,localToday} from '../core/book-utils';
+import {fmt,fmtDateFr,localToday,statusBadge} from '../core/book-utils';
 import {cacheExternalImage,cleanupOldImage,formImgs,resetFormImgs} from '../core/images';
 import {tab} from '../core/navigation';
 import {findDuplicate} from '../core/merge';
@@ -10,6 +10,7 @@ import {render} from '../main';
 import {openInfo} from './book-info';
 import {syncFeedForBook} from './feed';
 import {ficheMsgSet,isbnClean,isbnMsg,searchMsg} from './isbn-scan';
+import {filter} from './library';
 import {logProgress} from './quick-update';
 import {sagaNames} from './sagas';
 import {newShelf} from './shelves';
@@ -70,7 +71,7 @@ function formDuplicate(){
   return editId?null:findDuplicate(db.books,{titre:inputEl('f_titre').value,auteur:inputEl('f_auteur').value,
     isbn:inputEl('f_isbn').value,tome:+inputEl('f_tome').value||0});
 }
-const describe=b=>'« '+b.titre+' »'+(b.auteur?' de '+b.auteur:'')+(b.tome?', tome '+b.tome:'')+' ('+STATUT[b.statut][0]+')';
+const describe=b=>'« '+b.titre+' »'+(b.auteur?' de '+b.auteur:'')+(b.tome?', tome '+b.tome:'')+' ('+statusBadge(b)[0]+')';
 export function updateDupMsg(){
   const b=formDuplicate();
   document.getElementById('dupMsg').textContent=b?'📚 Déjà dans ta bibliothèque : '+describe(b):'';
@@ -116,6 +117,7 @@ export function openAdd(){
   inputEl('f_prog').value='0';inputEl('f_progNum').value='';document.getElementById('progVal').textContent='0 %';
   inputEl('f_page').value='';
   segSet('segFic','fiction');segSet('segStatut','tbr');segSet('segFormat','papier');
+  segSet('segOwn',filter==='wish'?'envie':''); /* ajout depuis la wishlist */
   document.getElementById('delBookBtn').classList.add('hidden');
   resetFormImgs();updateDupMsg();
   document.getElementById('sagaSug').innerHTML='';
@@ -157,7 +159,7 @@ export function openEdit(id){
   document.getElementById('progVal').textContent=(b.progression||0)+' %';
   inputEl('f_page').value=b.pageActuelle||'';
   segSet('segFic',b.fiction===false?'nonfiction':'fiction');
-  segSet('segStatut',b.statut);segSet('segFormat',fmt(b));
+  segSet('segStatut',b.statut);segSet('segFormat',fmt(b));segSet('segOwn',b.possession||'');
   document.getElementById('delBookBtn').classList.remove('hidden');
   resetFormImgs();updateDupMsg();
   document.getElementById('sagaSug').innerHTML='';
@@ -205,7 +207,7 @@ export function saveBook(addAnyway=false){
     dateParution:inputEl('f_dateParution').value||'',
     pages,
     fiction:segVal('segFic')==='fiction',
-    format,statut,progression,pageActuelle,
+    format,statut,progression,pageActuelle,possession:segVal('segOwn'),
     /* champs masqués hors « Terminé »/« DNF » : un livre repris garde sa note et son avis */
     note:(statut==='done'||statut==='dnf')?starVal:((prev&&prev.note)||0),
     avis:(statut==='done'||statut==='dnf')?inputEl('f_avis').value.trim():((prev&&prev.avis)||''),

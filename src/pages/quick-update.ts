@@ -1,8 +1,8 @@
 /* Mise à jour rapide de l'avancement + changement de statut rapide. */
-import {fmt,localToday} from '../core/book-utils';
+import {fmt,inPal,isWish,localToday} from '../core/book-utils';
 import {archived} from '../core/readings';
 import {db,save} from '../core/state';
-import {askConfirm,closeModals,confetti,inputEl,uid} from '../core/utils';
+import {askConfirm,closeModals,confetti,inputEl,toast,uid} from '../core/utils';
 import {render} from '../main';
 import {editId,openEdit,saveBook} from './book-form';
 import {openInfo} from './book-info';
@@ -107,6 +107,15 @@ function applyStatut(b,statut){
   logProgress(b,newRead-oldRead,today,false);
   save();openInfo(b.id);
   syncFeedForBook(b);
+}
+/* Je l'ai / Wishlist / Pas à moi, depuis la liste ou la fiche */
+export function setPossession(id,v){
+  const b=db.books.find(x=>x.id===id);if(!b||(b.possession||'')===v)return;
+  const wished=isWish(b);
+  b.possession=v;
+  save();render();
+  if(document.getElementById('infoModal').classList.contains('open'))openInfo(id);
+  if(wished&&inPal(b))toast('« '+b.titre+' » rejoint ta PAL 📚');
 }
 export function deleteBook(){
   askConfirm('Supprimer ce livre ?',()=>{

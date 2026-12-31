@@ -1,5 +1,6 @@
 /* Export/import de sauvegarde (JSON natif + conversion Book Nova). */
 import {localDay,localToday} from '../core/book-utils';
+import {keepCopy} from '../core/history';
 import {t} from '../core/i18n';
 import {uploadFile} from '../core/images';
 import {mergeBackup,mergeProfile} from '../core/merge';
@@ -85,6 +86,7 @@ export function importData(input){
       const inc:Record<string,any>=isNative?{books:d.books,loans:d.loans||[],sessions:d.sessions||[],shelves:d.shelves||[],ranking:d.ranking||[],tandems:d.tandems||[],settings:d.settings||db.settings,profile:d.profile,discover:d.discover}:fromBookNova(d);
       const apply=merge=>{
         let result=null;
+        if(db.books.length)keepCopy('import');
         if(merge){
           result=mergeBackup(db,inc,{nova:!isNative});
           normalizeDb(db);

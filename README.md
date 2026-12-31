@@ -6,6 +6,7 @@ Application web de suivi de lecture, pensée pour iPhone (plein écran depuis l'
 
 ### Bibliothèque
 - Livres avec statuts **À lire / En cours / Terminé**, format **papier / numérique / audio**, genre, langue, pages, épaisseur, ISBN, couverture et image de tranche.
+- **Je l'ai / Wishlist / Pas à moi** : la wishlist a son propre filtre et reste hors de la PAL et des étagères ; « Je l'ai maintenant » fait entrer le livre dans la PAL.
 - Ajout d'un livre par **recherche en ligne** (titre/auteur), par **ISBN** saisi, par **scan du code-barres** (caméra), ou par **photo d'une fiche de lecture manuscrite** analysée par IA (clé Gemini requise, voir plus bas). Un livre **déjà présent** est signalé dès le scan ou la saisie du titre.
 - Suivi de l'avancement adapté au format : **page actuelle** pour le papier, **%** pour le numérique et l'audio. Bouton de mise à jour rapide sur la fiche, passage automatique en « Terminé » à 100 %.
 - Fiche de lecture complète pour les livres terminés : note globale ★, **9 notes détaillées** (écriture, histoire, personnages, tension, tristesse, romance, drôle, facile à lire, fin), FMC/MMC, tropes, Recommander 👍/👎, Smut 🌶, résumé, la fin (repliée derrière un avertissement spoilers), commentaires, date de fin (ou « lu il y a longtemps » sans date).
@@ -40,11 +41,12 @@ Application web de suivi de lecture, pensée pour iPhone (plein écran depuis l'
 - Calendrier mensuel : **couverture du livre terminé en fond de case** (+N si plusieurs), pages lues par jour (enregistrées automatiquement à chaque mise à jour d'avancement). Détail par jour, fiches accessibles au toucher.
 
 ### Découvrir
-- Recommandations **façon Tinder** basées sur tes auteurs/genres les mieux notés (Google Books, livres en français) : swipe → = ajouté en « À lire », swipe ← = jamais reproposé.
+- Recommandations **façon Tinder** basées sur tes auteurs/genres les mieux notés (Google Books, livres en français) : swipe → = ajouté à la wishlist, swipe ← = jamais reproposé.
 
 ### Données
 - Stockage local + **sync cloud temps réel** via Supabase (Postgres) : sauvegarde automatique ~1 s après chaque modification, récupération sur n'importe quel appareil connecté au même compte.
 - **Fonctionne partiellement hors ligne** : une fois connectée au moins une fois sur un appareil, ta bibliothèque reste consultable et modifiable sans réseau (badge « 📴 Hors ligne » dans l'en-tête) — la synchronisation reprend automatiquement au retour de la connexion, et les modifications faites entre-temps sur un autre appareil sont fusionnées avec les tiennes. La toute première connexion sur un nouvel appareil nécessite du réseau.
+- **Versions précédentes** (⚙️ → Sauvegarde) : l'état de la bibliothèque à la fin des 10 derniers jours où elle a changé, plus une copie avant chaque import ou retour en arrière. On peut tout restaurer, ou récupérer seulement les livres supprimés.
 - **Export/Import JSON**, et import direct des sauvegardes **Book Nova** (livres, statuts, notes, sessions de lecture).
 - Icônes personnalisables : dépose des PNG (`book.png`, `shelf.png`, etc.) dans `public/` (144 px suffisent pour une icône) — repli automatique sur les icônes SVG intégrées.
 

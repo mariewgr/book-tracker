@@ -1,5 +1,5 @@
 /* Étagères virtuelles. */
-import {isUpcoming,spineColor,spineW} from '../core/book-utils';
+import {inPal,isUpcoming,spineColor,spineW} from '../core/book-utils';
 import {t} from '../core/i18n';
 import {coverEl,icSvg} from '../core/icons';
 import {db,save} from '../core/state';
@@ -76,7 +76,7 @@ export function shelfVisual(s,preview?){
 export function renderShelves(){
   const el=document.getElementById('shelfList');
   /* Étagère de base : la PAL (automatique, toujours à jour) */
-  const tbr=db.books.filter(b=>b.statut==='tbr'&&!isUpcoming(b));
+  const tbr=db.books.filter(inPal);
   const pal={nom:'Ma PAL',rows:1,items:tbr.map(b=>({bookId:b.id,mode:'spine'}))};
   let html=`<div class="shelfcard">
     <div class="shelfhead"><h3>${icSvg('pile')} Ma PAL (${tbr.length})</h3>

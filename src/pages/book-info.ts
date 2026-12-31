@@ -75,6 +75,10 @@ export function openInfo(id){
           <button type="button" class="${b.statut==='done'?'on':''}" onclick="quickSetStatut('${id}','done')">Terminé</button>
           <button type="button" class="${b.statut==='dnf'?'on':''}" onclick="quickSetStatut('${id}','dnf')">DNF</button>
         </div>
+        <div class="seg" style="margin-top:8px">
+          ${[['','Je l\'ai'],['envie','Wishlist'],['non','Pas à moi']].map(([v,l])=>
+            `<button type="button" class="${(b.possession||'')===v?'on':''}" onclick="setPossession('${id}','${v}')">${l}</button>`).join('')}
+        </div>
         ${(b.statut==='done'||b.statut==='dnf')&&b.note?`<div class="stars" style="margin-top:8px;font-size:1.1rem">${'★'.repeat(b.note)}${'☆'.repeat(5-b.note)}</div>`:''}
       </div>
     </div>
@@ -87,9 +91,9 @@ export function openInfo(id){
     ${b.resume?`<div style="margin-top:12px;font-size:.9rem;line-height:1.5"><span style="color:var(--txt2)">Mon résumé :</span><br>${esc(b.resume)}</div>`:''}
     ${b.finNote?`<details style="margin-top:12px;font-size:.9rem;line-height:1.5"><summary style="color:var(--gold);cursor:pointer;font-weight:700">${icSvg('warning')} La fin (spoilers)</summary><div style="margin-top:6px">${esc(b.finNote)}</div></details>`:''}
     ${b.avis?`<div style="margin-top:12px;font-size:.9rem;line-height:1.5"><span style="color:var(--txt2)">Commentaires :</span><br>${esc(b.avis)}</div>`:''}
-    <div style="margin-top:14px">${loan
+    ${!loan&&b.possession?'':`<div style="margin-top:14px">${loan
       ?`<div class="mile" style="cursor:pointer;margin-bottom:0" onclick="openLoan(this.dataset.l)" data-l="${esc(loan.id)}"><span class="name">🤝 ${esc(loanLabel(loan))}</span>${loan.date?`<span class="h">${fmtDateFr(loan.date)}</span>`:''}</div>`
-      :`<button class="smallbtn" onclick="openLoan(null,'${b.id}')">🤝 Prêter ce livre</button>`}</div>
+      :`<button class="smallbtn" onclick="openLoan(null,'${b.id}')">🤝 Prêter ce livre</button>`}</div>`}
     <div style="margin-top:14px">
       <span style="color:var(--txt2);font-size:.85rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px">Citations</span>
       ${(b.citations||[]).map(q=>quoteHTML(b,q)).join('')}

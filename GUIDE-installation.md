@@ -512,7 +512,11 @@ create trigger bibli_keep_previous before update on public.bibli
   for each row execute function public.bibli_keep_previous();
 ```
 
-**Attention :** une seule version est gardée. La sauvegarde suivante la remplace, donc en cas
+Dans l'app, cette version apparaît dans ⚙️ → **Revenir à une version précédente**, avec celles
+que l'appareil garde lui-même pour les 10 derniers jours. Passe par là en priorité ; les requêtes
+ci-dessous servent si l'app ne s'ouvre plus.
+
+**Attention :** une seule version est gardée ici. La sauvegarde suivante la remplace, donc en cas
 de problème, ne modifie plus rien dans l'app et restaure tout de suite.
 
 Pour comparer les deux versions (mets ton e-mail) :

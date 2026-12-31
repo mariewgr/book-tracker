@@ -1,5 +1,5 @@
 /* Page Bibliothèque (liste/recherche + vue « grande bibliothèque »). */
-import {FMT,FMT_IC,STATUT,fmt,fmtDateFr,isUpcoming} from '../core/book-utils';
+import {FMT,FMT_IC,fmt,fmtDateFr,inPal,isOwned,isUpcoming,isWish,statusBadge} from '../core/book-utils';
 import {coverEl,icSvg} from '../core/icons';
 import {lastFinished} from '../core/readings';
 import {db,save} from '../core/state';
@@ -13,9 +13,9 @@ import {renderGenreFilter,sagaNames} from './sagas';
 import {shelfVisual} from './shelves';
 
 export let filter='all';
-export const FILTERS=[['all','Tous'],['reading','En cours'],['tbr','À lire'],['done','Terminés'],['dnf','DNF'],['upcoming','🔜 À paraître']];
-/* « À lire » = la PAL : les livres pas encore sortis n'y entrent que le jour de leur parution */
-export const inStatus=(b,v)=>v==='upcoming'?isUpcoming(b):(v==='tbr'?b.statut==='tbr'&&!isUpcoming(b):b.statut===v);
+export const FILTERS=[['all','Tous'],['reading','En cours'],['tbr','À lire'],['wish','Wishlist'],['done','Terminés'],['dnf','DNF'],['upcoming','🔜 À paraître'],['owned','Je les ai']];
+const TESTS={upcoming:isUpcoming,tbr:inPal,wish:isWish,owned:isOwned};
+export const inStatus=(b,v)=>TESTS[v]?TESTS[v](b):b.statut===v;
 export function renderChips(){
   document.getElementById('filterChips').innerHTML=FILTERS.map(([v,l])=>{
     const n=v==='all'?db.books.length:db.books.filter(b=>inStatus(b,v)).length;
@@ -114,13 +114,14 @@ export function setLibViewMode(mode){
 }
 /* Livres non encore placés manuellement (nouveaux livres, ou tout premier affichage) : triés
    par saga (tomes dans l'ordre), puis titre — insérés à la suite de la disposition déjà
-   personnalisée, qui elle reste inchangée tant qu'on n'y touche pas. */
+   personnalisée, qui elle reste inchangée tant qu'on n'y touche pas. La wishlist n'y est pas :
+   ces livres ne sont pas encore sur les étagères. */
 export function libEffItems(){
   const saved=(db.settings.libLayout&&db.settings.libLayout.items)||[];
-  const known=new Set(db.books.map(b=>b.id));
+  const books=db.books.filter(b=>!isWish(b)),known=new Set(books.map(b=>b.id));
   const kept=saved.filter(it=>it.divider||it.deco||known.has(it.bookId));
   const placed=new Set(kept.filter(it=>!it.divider&&!it.deco).map(it=>it.bookId));
-  const extra=db.books.filter(b=>!placed.has(b.id))
+  const extra=books.filter(b=>!placed.has(b.id))
     .sort((a,b)=>(a.saga||a.titre).localeCompare(b.saga||b.titre)||(a.tome||0)-(b.tome||0)||a.titre.localeCompare(b.titre))
     .map(b=>({bookId:b.id,mode:'spine',row:null}));
   return[...kept,...extra];
@@ -159,7 +160,7 @@ export function renderLib(){
   }
   const loans=activeLoans();
   el.innerHTML=list.map(b=>{
-    const[sl,sc]=STATUT[b.statut],loan=loans.get(b.id);
+    const[sl,sc]=statusBadge(b),loan=loans.get(b.id);
     return `<div class="book" onclick="openInfo('${b.id}')">
       <div class="top">${coverEl(b.couverture,'')}<div class="tinfo"><h3>${esc(b.titre)}</h3><div class="auth">${esc(b.auteur)||'—'}</div></div>
       <span class="badge ${sc}">${sl}</span></div>
@@ -169,6 +170,7 @@ export function renderLib(){
         ${b.saga?`<span>${icSvg('saga')} ${esc(b.saga)}${b.tome?' T'+b.tome:''}</span>`:''}
         ${b.pages?`<span>${b.pages} p.</span>`:''}
         ${loan?`<span style="color:var(--gold);font-weight:700">🤝 ${esc(loanLabel(loan))}</span>`:''}
+        ${isWish(b)&&b.statut!=='tbr'?'<span style="color:var(--accent);font-weight:700">Wishlist</span>':''}
         ${isUpcoming(b)?`<span style="color:var(--accent2);font-weight:700">${icSvg('soon')} Sortie le ${fmtDateFr(b.dateParution)}</span>`:''}
         ${(b.statut==='done'||b.statut==='dnf')&&b.note?`<span class="stars">${'★'.repeat(b.note)}${'☆'.repeat(5-b.note)}</span>`:''}
         ${b.statut==='reading'?`<span style="color:var(--accent);font-weight:700">${fmt(b)==='papier'&&b.pages?`p. ${b.pageActuelle||0}/${b.pages}`:(b.progression||0)+' %'}</span>`:''}
@@ -176,6 +178,7 @@ export function renderLib(){
       </div>
       ${b.statut==='reading'?`<div class="pbar"><div style="width:${b.progression||0}%"></div></div>
       <button class="quickbtn" onclick="event.stopPropagation();openQuick('${b.id}')">${icSvg('book-open')} Mettre à jour mon avancement</button>`:''}
+      ${isWish(b)&&!isUpcoming(b)?`<button class="quickbtn" onclick="event.stopPropagation();setPossession('${b.id}','')">${icSvg('check')} Je l'ai maintenant</button>`:''}
     </div>`;
   }).join('');
 }

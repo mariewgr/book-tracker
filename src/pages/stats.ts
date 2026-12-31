@@ -1,5 +1,5 @@
 /* Statistiques + récap annuel. */
-import {FMT,fmt,isUpcoming,localDay,thickness} from '../core/book-utils';
+import {FMT,fmt,inPal,localDay,thickness} from '../core/book-utils';
 import {t} from '../core/i18n';
 import {isRead,readings,readingsIn} from '../core/readings';
 import {db} from '../core/state';
@@ -37,7 +37,7 @@ export function renderStats(){
   document.getElementById('statCards').innerHTML=`
     <div class="stat"><div class="n">${done.length}</div><div class="l">Livres terminés (total)</div></div>
     <div class="stat"><div class="n">${pages.toLocaleString('fr-FR')}</div><div class="l">Pages des livres terminés</div></div>
-    <div class="stat"><div class="n">${db.books.filter(b=>b.statut==='tbr'&&!isUpcoming(b)).length}</div><div class="l">À lire (PAL)</div></div>
+    <div class="stat"><div class="n">${db.books.filter(inPal).length}</div><div class="l">À lire (PAL)</div></div>
     <div class="stat"><div class="n">${avg} ★</div><div class="l">Note moyenne donnée</div></div>
     ${rereads?`<div class="stat"><div class="n">${rereads}</div><div class="l">Relectures</div></div>`:''}`;
   /* Stats pages : moyennes par livre et par période de lecture */

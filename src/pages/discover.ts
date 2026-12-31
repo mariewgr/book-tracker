@@ -164,7 +164,7 @@ export async function discLoad(){
   await Promise.all([discAI(recent,ctx).then(ai=>deliver(ai,true)).catch(()=>{}),classic()]);
   discLoading=false;renderDisc();
 }
-export const discCountText=()=>discCards.length+' suggestion'+(discCards.length>1?'s':'')+' — glisse la carte (→ à lire, ← passer)';
+export const discCountText=()=>discCards.length+' suggestion'+(discCards.length>1?'s':'')+' — glisse la carte (→ wishlist, ← passer)';
 export function renderDisc(){
   const el=document.getElementById('discWrap');if(!el)return;
   if(discLoading){el.innerHTML=`<div class="empty">${icSvg('crystalball')} Je cherche des livres qui devraient te plaire…</div>`;return;}
@@ -190,7 +190,7 @@ export function renderDisc(){
   </div>
   <div class="discbtns">
     <button class="discno" onclick="discSwipe(false)" title="Pas intéressée">✕</button>
-    <button class="discyes" onclick="discSwipe(true)" title="À lire !">♥</button>
+    <button class="discyes" onclick="discSwipe(true)" title="Ajouter à ma wishlist">♥</button>
   </div>
   <div id="discCount" style="text-align:center;color:var(--txt2);font-size:.75rem;margin-top:10px">${discCountText()}</div>`;
   attachSwipe(document.getElementById('discCard'));
@@ -218,9 +218,9 @@ export function discSwipe(like){
   if(like){
     db.books.push({id:uid(),titre:c.titre,auteur:c.auteur,genre:c.genre,synopsis:c.desc||'',
       langue:c.langue||'Français',pages:c.pages,epaisseur:0,fiction:true,
-      format:'papier',statut:'tbr',progression:0,pageActuelle:0,note:0,avis:'',
+      format:'papier',statut:'tbr',possession:'envie',progression:0,pageActuelle:0,note:0,avis:'',
       isbn:c.isbn,couverture:c.couverture,spine:'',dateFin:'',dateAjout:Date.now()});
-    toast('Ajouté à ta pile à lire : '+c.titre+' 📚');
+    toast('Ajouté à ta wishlist : '+c.titre+' ✅');
   }else{
     db.discover.rejected.push(c.isbn||discNorm(c.titre));
     if(db.discover.rejected.length>600)db.discover.rejected=db.discover.rejected.slice(-600);

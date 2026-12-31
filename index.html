@@ -385,6 +385,12 @@
       <button type="button" data-val="fiction" class="on" onclick="segPick(this)">Fiction</button>
       <button type="button" data-val="nonfiction" onclick="segPick(this)">Non-fiction</button>
     </div>
+    <label>Est-ce que tu l'as ?</label>
+    <div class="seg" id="segOwn">
+      <button type="button" data-val="" class="on" onclick="segPick(this)">Je l'ai</button>
+      <button type="button" data-val="envie" onclick="segPick(this)">Wishlist</button>
+      <button type="button" data-val="non" onclick="segPick(this)">Pas à moi</button>
+    </div>
     <label>Statut</label>
     <div class="seg" id="segStatut">
       <button type="button" data-val="tbr" class="on" onclick="segPick(this);toggleStatutFields()">À lire</button>
@@ -797,11 +803,22 @@
     <p class="note-io">Cherche en ligne le résumé de chaque livre qui n'en a pas — en français d'abord : Google Books (FR), puis <b>Booknode</b>, puis Google Books toutes langues et Open Library en dernier recours.</p>
     <h2 style="margin-top:24px">Sauvegarde</h2>
     <button class="btn ghost" style="margin-top:0" onclick="exportData()">⬇️ Exporter mes données (JSON)</button>
+    <button class="btn ghost" onclick="openHistory()">🕘 Revenir à une version précédente</button>
     <button class="btn ghost" onclick="document.getElementById('importFile').click()">⬆️ Importer une sauvegarde</button>
     <input type="file" id="importFile" accept=".json" class="hidden" onchange="importData(this)">
     <p class="note-io">Tes données sont stockées uniquement sur ton téléphone. Pense à exporter une sauvegarde de temps en temps (elle s'enregistre dans Fichiers).<br><br>L'import accepte aussi les sauvegardes <b>Book Nova</b> (fichier <i>booknova_backup_….json</i>) : statuts, notes, genres, langues, épaisseurs et prêts sont convertis automatiquement.</p>
     <button class="btn" style="margin-top:24px" onclick="saveSettings()">Enregistrer</button>
     <button class="btn ghost" onclick="closeModals()">Fermer</button>
+  </div>
+</div>
+
+<!-- VERSIONS PRÉCÉDENTES -->
+<div class="overlay" id="historyModal" onclick="if(event.target===this)closeHistory()">
+  <div class="sheet">
+    <h2>Versions précédentes</h2>
+    <p class="note-io" style="margin:0 0 12px">L'app garde sur cet appareil l'état de ta bibliothèque à la fin des 10 derniers jours où elle a changé. Touche une version pour voir ce que tu peux récupérer. Tes réglages et ton profil ne changent pas.</p>
+    <div id="historyList"></div>
+    <button class="btn ghost" onclick="closeHistory()">Fermer</button>
   </div>
 </div>
 

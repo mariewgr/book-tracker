@@ -1,4 +1,5 @@
 import {spineColor} from './core/book-utils';
+import {keepDaily} from './core/history';
 import {translatePage} from './core/i18n';
 import {icSvg,imgFallback} from './core/icons';
 import {closeCropper,onImgPicked,pickImage,reRognerBookImage,reRognerField} from './core/images';
@@ -15,6 +16,7 @@ import {discLoad,discSwipe,renderDisc} from './pages/discover';
 import {addComment,backfillFeed,clearPcBook,closePostCompose,deletePost,openPostCompose,pcPickBook,pickPostPhoto,renderFeed,removePcPhoto,renderPcBookChip,renderPcBookResults,submitPost,toggleComments,toggleReaction} from './pages/feed';
 import {onFeedbackPhotoPicked,pickFeedbackPhoto,removeFeedbackPhoto,sendFeedback} from './pages/feedback';
 import {acceptFriendRequest,cancelFriendRequest,closeFriendProfile,copyFriendCode,declineFriendRequest,openFriendProfile,removeFriend,renderFriends,sendFriendRequest} from './pages/friends';
+import {closeHistory,openHistory,pickVersion} from './pages/history';
 import {editObjectif,goPal,renderHome} from './pages/home';
 import {applySearch,closeScanner,lookupISBN,onFichePicked,openScanner,pickFiche,searchOnline} from './pages/isbn-scan';
 import {calMove,deleteSession,renderCal,selectCalDay} from './pages/journal';
@@ -22,7 +24,7 @@ import {renderLib,setLibFilter,setLibSort,setLibViewMode} from './pages/library'
 import {addLibDeco,addLibDivider,libRemoveAt,libSlotTap,openLibEdit,renderLibEditViz,saveLibLayout} from './pages/library-shelf-editor';
 import {closeLoan,deleteLoan,loanSearch,openLoan,pickLoanBook,renderLoans,returnLoan,saveLoan} from './pages/loans';
 import {addBookFromPreview,closeBookPreview,closeProfileVisitor,openBookPreview,openProfileVisitor} from './pages/profile-visitor';
-import {deleteBook,openQuick,quickSetStatut,saveQuick} from './pages/quick-update';
+import {deleteBook,openQuick,quickSetStatut,saveQuick,setPossession} from './pages/quick-update';
 import {closeQuote,copyQuote,deleteQuote,openQuote,pickQuoteBook,quoteBookSearch,quotePhoto,renderQuotes,saveQuote,shareQuote} from './pages/quotes';
 import {rankAdd,rankMove,rankRemove,renderRank,renderRankAdd} from './pages/ranking';
 import {closeReading,deleteReading,openReading,saveReading,setReadingStar} from './pages/reading';
@@ -73,11 +75,14 @@ export async function loadLocalData(uid){
     if(d&&d.books){
       setDb(normalizeDb(d));
       if(base)setSyncBase(base.at,normalizeDb(base.data));else setSyncBase(null,snapshot(db));
+      keepDaily();
     }
   }catch(e){}
 }
 document.getElementById('fab').innerHTML=icSvg('book')+'<span class="plus">+</span>';
 initAuth();
+/* App laissée ouverte d'un jour à l'autre : l'état de la veille est gardé avant de nouvelles modifications */
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)keepDaily();});
 /* pas en développement : le cache servirait d'anciennes versions du code */
 if(import.meta.env.PROD&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
@@ -256,6 +261,7 @@ window.renderShelfEditViz=renderShelfEditViz;
 window.renderStars=renderStars;
 Object.assign(window,{closeLoan,deleteLoan,loanSearch,openLoan,pickLoanBook,returnLoan,saveLoan});
 Object.assign(window,{closeQuote,copyQuote,deleteQuote,openQuote,pickQuoteBook,quoteBookSearch,quotePhoto,renderQuotes,saveQuote,shareQuote});
+Object.assign(window,{closeHistory,openHistory,pickVersion,setPossession});
 Object.assign(window,{closeReading,deleteReading,openReading,saveReading,setLibSort,setReadingStar,updateDupMsg});
 window.reRognerBookImage=reRognerBookImage;
 window.reRognerField=reRognerField;

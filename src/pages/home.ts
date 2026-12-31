@@ -1,5 +1,5 @@
 /* Page Accueil. */
-import {fmt,fmtDateFr,isUpcoming,localDay} from '../core/book-utils';
+import {fmt,fmtDateFr,inPal,isUpcoming,localDay} from '../core/book-utils';
 import {coverEl,icSvg} from '../core/icons';
 import {switchTab} from '../core/navigation';
 import {isRead,readingsIn} from '../core/readings';
@@ -35,7 +35,7 @@ export function renderHome(){
   const reading=readingAll.filter(b=>!inTandem.has(b.id)).sort((a,b)=>(b.dateAjout||0)-(a.dateAjout||0));
   const year=String(new Date().getFullYear());
   const doneY=db.books.reduce((n,b)=>n+readingsIn(b,year).length,0);
-  const tbr=db.books.filter(b=>b.statut==='tbr'&&!isUpcoming(b)&&!inTandem.has(b.id)).sort((a,b)=>(a.dateAjout||0)-(b.dateAjout||0));
+  const tbr=db.books.filter(b=>inPal(b)&&!inTandem.has(b.id)).sort((a,b)=>(a.dateAjout||0)-(b.dateAjout||0));
   const streak=calcStreak();
   const obj=db.settings.objectif||0;
   let out=`<div class="statgrid" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:6px">
