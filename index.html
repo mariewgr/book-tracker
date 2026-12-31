@@ -805,7 +805,8 @@
     <button class="btn ghost" style="margin-top:0" onclick="exportData()">⬇️ Exporter mes données (JSON)</button>
     <button class="btn ghost" onclick="openHistory()">🕘 Revenir à une version précédente</button>
     <button class="btn ghost" onclick="document.getElementById('importFile').click()">⬆️ Importer une sauvegarde</button>
-    <input type="file" id="importFile" accept=".json" class="hidden" onchange="importData(this)">
+    <input type="file" id="importFile" accept=".json,.csv,application/json,text/csv,text/comma-separated-values" class="hidden" onchange="importData(this)">
+    <p class="note-io"><b>Goodreads</b> et <b>StoryGraph</b> : exporte ta bibliothèque depuis leur site (Goodreads, sur ordinateur : My Books → Import and export ; StoryGraph : Manage Account → Export StoryGraph Library), puis choisis ici le fichier .csv.</p>
     <p class="note-io">Tes données sont stockées uniquement sur ton téléphone. Pense à exporter une sauvegarde de temps en temps (elle s'enregistre dans Fichiers).<br><br>L'import accepte aussi les sauvegardes <b>Book Nova</b> (fichier <i>booknova_backup_….json</i>) : statuts, notes, genres, langues, épaisseurs et prêts sont convertis automatiquement.</p>
     <button class="btn" style="margin-top:24px" onclick="saveSettings()">Enregistrer</button>
     <button class="btn ghost" onclick="closeModals()">Fermer</button>

@@ -20,7 +20,7 @@ function updateFields(cur,inc,skip=[]){
 }
 
 /* Chiffres qui identifient l'édition, communs à l'ISBN-10 et à l'ISBN-13 du même livre */
-function isbnCore(b){
+export function isbnCore(b){
   const s=String(b.isbn||'').replace(/[^0-9Xx]/g,'');
   return s.length===10?s.slice(0,9):(s.length===13&&s.startsWith('978')?s.slice(3,12):s);
 }

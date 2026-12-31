@@ -48,6 +48,7 @@ Application web de suivi de lecture, pensée pour iPhone (plein écran depuis l'
 - **Fonctionne partiellement hors ligne** : une fois connectée au moins une fois sur un appareil, ta bibliothèque reste consultable et modifiable sans réseau (badge « 📴 Hors ligne » dans l'en-tête) — la synchronisation reprend automatiquement au retour de la connexion, et les modifications faites entre-temps sur un autre appareil sont fusionnées avec les tiennes. La toute première connexion sur un nouvel appareil nécessite du réseau.
 - **Versions précédentes** (⚙️ → Sauvegarde) : l'état de la bibliothèque à la fin des 10 derniers jours où elle a changé, plus une copie avant chaque import ou retour en arrière. On peut tout restaurer, ou récupérer seulement les livres supprimés.
 - **Export/Import JSON**, et import direct des sauvegardes **Book Nova** (livres, statuts, notes, sessions de lecture).
+- **Import Goodreads et StoryGraph** (fichier .csv) : statuts, notes, avis, sagas, dates de lecture et relectures. Les livres déjà présents sont seulement complétés ; pages et couvertures manquantes viennent d'Open Library.
 - Icônes personnalisables : dépose des PNG (`book.png`, `shelf.png`, etc.) dans `public/` (144 px suffisent pour une icône) — repli automatique sur les icônes SVG intégrées.
 
 ## Développement local

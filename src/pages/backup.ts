@@ -8,6 +8,7 @@ import {db,normalizeDb,save,setDb} from '../core/state';
 import {sbUser} from '../core/supabase';
 import {closeModals,openDlg,toast,uid} from '../core/utils';
 import {render} from '../main';
+import {offerCsvImport,readCsv} from './csv-import';
 import {FEEDBACK_EMAIL,sendFeedback} from './feedback';
 import {cacheAllCoversQuiet} from './settings';
 
@@ -79,6 +80,8 @@ export function importData(input){
   const r=new FileReader();
   r.onload=()=>{
     try{
+      const csv=readCsv(r.result as string);
+      if(csv){offerCsvImport(csv);return;}
       const d=JSON.parse(r.result as string);
       if(!Array.isArray(d.books))throw 0;
       /* Book Nova ou format natif ? */
